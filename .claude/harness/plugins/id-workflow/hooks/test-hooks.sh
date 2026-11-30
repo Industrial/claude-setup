@@ -60,6 +60,14 @@ payload() {   # payload <tool> <json-tool-input>
         '{hook_event_name:"PreToolUse", tool_name:$t, cwd:$cwd, tool_input:$ti}'
 }
 
+# Every MCP server is a Nix-installed binary or an exact pin: no @latest, no unversioned
+# package runner (claude-setup #7). Checked at the file's real path.
+if bash "$repo/.claude/bin/check-mcp-pins" "$repo/.claude/mcp.json" >/dev/null 2>&1; then
+    ok "mcp.json starts only pinned MCP servers"
+else
+    bad "mcp.json starts only pinned MCP servers" "$(bash "$repo/.claude/bin/check-mcp-pins" "$repo/.claude/mcp.json" 2>&1 | head -n 1)"
+fi
+
 echo
 echo "guard-write-paths.sh — repository confinement"
 expect deny  "$(verdict guard-write-paths.sh "$(payload Write '{"file_path":"/tmp/claude-1000/x/scratchpad/probe.js"}')")" "session scratchpad is denied"

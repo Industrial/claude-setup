@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Fails if any MCP server in the given mcp.json files can start an unpinned package.
+#
+# Allowed:  a bare binary name ("lean-ctx", "mcp-searxng"): a Nix-installed command, locked by
+#           the flake that installs it.
+#           A package runner (npx, bunx, pnpm dlx, uvx, pipx run) only with an EXACT version:
+#           "@scope/pkg@1.2.3" or "pkg==1.2.3".
+# Refused:  "@latest", a runner with an unversioned package, and a command given as a path.
+#
+# Usage: check-mcp-pins <mcp.json> [<mcp.json> ...]   (exit 1 on any violation)
+set -euo pipefail
+
+status=0
+for file in "$@"; do
+  if [ ! -f "$file" ]; then
+    echo "check-mcp-pins: $file: no such file" >&2
+    status=1
+    continue
+  fi
+  while IFS=$'\t' read -r name command args; do
+    problem=""
+    case "$command" in
+      */*) problem="command is a path ($command), not a bare installed binary" ;;
+      npx | bunx | pnpm | uvx | pipx)
+        package=$(printf '%s\n' "$args" | tr ' ' '\n' | grep -v -E '^(-y|--yes|dlx|run|-q|--quiet)$' | head -n 1)
+        if printf '%s' "$package" | grep -q -E '@latest$'; then
+          problem="$command runs $package (a floating tag)"
+        elif ! printf '%s' "$package" | grep -q -E '(^@?[^@]+@[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$)|(==[0-9]+\.[0-9]+(\.[0-9]+)?$)'; then
+          problem="$command runs '$package' without an exact version"
+        fi
+        ;;
+    esac
+    if printf '%s' "$args" | grep -q '@latest'; then
+      problem="${problem:-arguments contain @latest}"
+    fi
+    if [ -n "$problem" ]; then
+      echo "check-mcp-pins: $file: server '$name': $problem" >&2
+      status=1
+    fi
+  done < <(jq -r '.mcpServers // {} | to_entries[] | [.key, .value.command, ((.value.args // []) | join(" "))] | @tsv' "$file")
+done
+exit "$status"

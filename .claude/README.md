@@ -23,7 +23,7 @@ harness/
     agents/id-*.md                 the five tool-scoped subagents
     statusline.sh
 settings.json                      permissions, statusline, plugin declaration, skillOverrides
-mcp.json                           the four nix-backed MCP servers
+mcp.json                           the five MCP servers, all Nix-installed binaries (see "MCP servers")
 commands/                          /id and friends — real files, 16 of them
 skills/                            every skill, one tree, 230 of them
 skills.manifest                    which of them carry a description in the roster
@@ -52,6 +52,25 @@ The seven `/id*` commands deliberately stay in `commands/` rather than moving in
 plugin commands are namespaced, so `/id-execute` would become `/id-workflow:id-execute`.
 Commands are prose prompts with no enforcement value, so there is nothing to gain by moving them
 and a worse keystroke to lose.
+
+## MCP servers
+
+Every server in `mcp.json` is a **binary that a Nix feature installs**, so its version is
+locked by the dotfiles flake (and moves only through a reviewed lock bump). No package runner
+fetches a floating version at session start. `bin/check-mcp-pins mcp.json` enforces this (no
+`@latest`, no `npx`/`bunx`/`uvx` package without an exact version, no command given as a
+path), and `test-hooks.sh` runs it (claude-setup #7).
+
+| Server | Command | Source (Industrial/nixos-dotfiles) | How the version is locked and updated |
+|---|---|---|---|
+| lean-ctx | `lean-ctx` | `features/ai/lean-ctx/package.nix` | Fixed hash in `package.nix`; bump the version and hash there |
+| roam-code | `roam mcp` | `features/ai/roam-code/package.nix` | Fixed hash in `package.nix` |
+| context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
+| maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
+| searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
+
+Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
+registered on any host. Projects that use them declare them in their own `.mcp.json`.
 
 ## Design premise
 
