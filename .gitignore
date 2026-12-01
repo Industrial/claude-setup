@@ -92,3 +92,12 @@ logs/
 .claude/plugins/store/
 .claude/plugins/synced/
 .claude/skills/synced/
+
+# Plugin marketplace caches and install state are fetched or written by Claude Code, not
+# authored here, and hold machine paths: never tracked (claude-setup #8). A fresh checkout
+# gets them back with .claude/bin/bootstrap-plugins.
+.claude/plugins/cache/
+.claude/plugins/marketplaces/
+.claude/plugins/installed_plugins.json
+.claude/plugins/known_marketplaces.json
+.claude/plugins/install-counts-cache.json
