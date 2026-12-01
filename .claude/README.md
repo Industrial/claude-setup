@@ -72,6 +72,27 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
 registered on any host. Projects that use them declare them in their own `.mcp.json`.
 
+## Plugins
+
+`settings.json` declares which plugins are enabled and where they come from
+(`extraKnownMarketplaces`). The plugin caches (`plugins/cache/`, `plugins/marketplaces/`) and
+Claude Code's install state (`installed_plugins.json`, `known_marketplaces.json`,
+`install-counts-cache.json`) are **not tracked** (claude-setup #8). They are fetched third-party
+content and hold machine paths, which don't belong in a public repo.
+
+After a fresh clone, or right after moving an existing checkout past the commit that untracked
+them (git deletes the formerly tracked cache files on that update), run:
+
+```bash
+.claude/bin/bootstrap-plugins          # reinstalls every plugin enabled in settings.json
+```
+
+`id-workflow` installs from the local `idclear` marketplace (`.claude/harness`), with no network.
+
+**Language servers are off** (`pyright-lsp`, `typescript-lsp` and `rust-analyzer-lsp` are all
+`false`), in line with `CLAUDE.md`'s "no language server": code understanding is roam-code's.
+To bring one back for a project, flip its `enabledPlugins` key to `true`.
+
 ## Design premise
 
 Cursor enforces workflow with prose the agent agrees to follow. Claude Code has three mechanisms

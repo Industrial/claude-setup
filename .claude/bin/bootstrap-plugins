@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Reinstall every plugin settings.json enables, from the marketplaces settings.json declares.
+#
+# The plugin caches (.claude/plugins/cache, .claude/plugins/marketplaces) and Claude Code's install
+# state are not tracked in this repo (claude-setup #8): they are fetched content and machine
+# state. Run this after a fresh clone, and right after moving an existing checkout past the
+# commit that untracked them (git deletes the formerly tracked cache files on that update).
+#
+# id-workflow comes from the local `idclear` marketplace (./.claude/harness), so it needs no
+# network. claude-plugins-official is Claude Code's built-in marketplace.
+#
+# Usage: bootstrap-plugins [path/to/settings.json]   (default: ~/.claude/settings.json)
+set -euo pipefail
+
+settings="${1:-${HOME}/.claude/settings.json}"
+[ -f "${settings}" ] || { echo "bootstrap-plugins: no settings at ${settings}" >&2; exit 1; }
+
+failed=0
+while IFS= read -r plugin; do
+  [ -n "${plugin}" ] || continue
+  echo "== ${plugin}"
+  if ! claude plugin install "${plugin}"; then
+    echo "bootstrap-plugins: install failed: ${plugin}" >&2
+    failed=1
+  fi
+done < <(jq -r '.enabledPlugins // {} | to_entries[] | select(.value == true) | .key' "${settings}")
+
+claude plugin list || true
+exit "${failed}"
