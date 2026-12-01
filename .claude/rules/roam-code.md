@@ -61,9 +61,9 @@ index is worse than no rule, because the answers still look authoritative.
 
 Three things it does not do, with what to use instead:
 
-- **Reading a file's text.** That is lean-ctx's `ctx_read` — see
-  `rules/lean-ctx.md`. roam-code tells you *which* file and *why*; lean-ctx
-  gets you the bytes cheaply.
+- **Reading a file's text.** That is vctx's `read` — see `rules/vctx.md`.
+  roam-code tells you *which* file and *why*; vctx gets you the bytes, through
+  the credential policy.
 - **Editing.** lean-ctx's `ctx_patch`, per the same rule. roam-code is
   read-only by design.
 - **Third-party library APIs.** That is context7's `query-docs`. roam-code

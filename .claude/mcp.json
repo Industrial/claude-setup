@@ -1,5 +1,11 @@
 {
   "mcpServers": {
+    "vctx": {
+      "command": "vctx",
+      "args": [
+        "mcp"
+      ]
+    },
     "lean-ctx": {
       "command": "lean-ctx",
       "args": []

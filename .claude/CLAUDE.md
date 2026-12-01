@@ -1,8 +1,9 @@
 # Agent tooling — forced routing
 
-Two MCP servers are mandatory here, and they split the work cleanly:
-**roam-code understands code, lean-ctx moves bytes.** Full rules in
-`rules/roam-code.md` and `rules/lean-ctx.md`; the short form follows.
+Three MCP servers are mandatory here, and they split the work cleanly:
+**roam-code understands code, vctx reads and searches, lean-ctx runs shells and
+writes.** Full rules in `rules/roam-code.md`, `rules/vctx.md` and
+`rules/lean-ctx.md`; the short form follows.
 
 ## Understanding code → roam-code (NOT optional)
 
@@ -21,15 +22,26 @@ you want a language server, you want `roam_search_symbol`.
 
 Start every code question with `roam_context`. Never with a grep.
 
-<!-- lean-ctx-rules-v10 -->
-## Reading and writing files → lean-ctx (NOT optional)
+## Reading, searching and listing files → vctx (NOT optional)
+
+vctx is our own server (Industrial/nixos-dotfiles `rust/tools/vctx`, #355). Every
+path goes through its policy: credentials and keys are refused, every call is
+audited, and it runs no commands. lean-ctx's `ctx_read`, `ctx_search`, `ctx_tree`
+and `ctx_glob` are **retired and denied** in `settings.json`.
 
 | ALWAYS USE | NEVER USE | Why |
 |------------|-----------|-----|
-| `ctx_read(path, mode)` | `Read` / `cat` / `head` / `tail` | Cached, 10 modes, re-reads ~13 tokens |
-| `ctx_search(pattern, path)` | `Grep` / `rg` | Compact, token-efficient results |
+| `mcp__vctx__read(path, mode)` | `Read` / `cat` / `head` / `tail` / `ctx_read` | Modes `full`, `lines:N-M`, `signatures`; an unchanged file re-read whole answers in one line |
+| `mcp__vctx__search(pattern, path)` | `Grep` / `rg` / `ctx_search` | Regex over contents, ripgrep rules, capped |
+| `mcp__vctx__tree(path, depth)` | `ls` / `ctx_tree` | The layout, .gitignore respected |
+| `mcp__vctx__glob(pattern, path)` | `find` / `Glob` / `ctx_glob` | Paths matching a glob |
+
+<!-- lean-ctx-rules-v10 -->
+## Shell and writes → lean-ctx (NOT optional)
+
+| ALWAYS USE | NEVER USE | Why |
+|------------|-----------|-----|
 | `ctx_shell(command)` | `Shell` / `bash` / terminal | Pattern compression for git/cargo output |
-| `ctx_tree(path, depth)` / `ctx_glob(pattern)` | `ls` / `find` / `Glob` | Compact directory maps |
 | **`ctx_patch(...)`** | **`Edit` / `Write` / `StrReplace`** | **One call, no mandatory re-read, atomic cross-file batches** |
 
 **Writes go through `ctx_patch`. There is no general native-edit exemption** — earlier
@@ -50,8 +62,9 @@ above holds with no exemption. Do not spend turns trying to satisfy both — see
 - `op="replace_symbol"` edits a named function or type.
 - `ops: [...]` applies many edits across many files atomically — prefer it to
   N separate calls.
-- Anchored ops (`replace_lines`, `set_line`, `insert_after`, `delete`) take
-  `line`/`hash` from `ctx_read(mode="anchored")`. `CONFLICT` means re-read.
+- Anchored ops (`replace_lines`, `set_line`, `insert_after`, `delete`) need
+  `line`/`hash` from `ctx_read(mode="anchored")`, which is retired with the rest
+  of `ctx_read`: use `replace_unique`, `replace_symbol` or `ops` instead.
 
 NEVER loop on a failed patch — a non-unique `old_text` wants widening, not
 retrying, and it never wants a fallback to `Edit`.

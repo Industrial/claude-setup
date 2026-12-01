@@ -58,10 +58,10 @@ FALLBACK=" If that tool is unavailable (MCP server not connected), this native c
 
 case "$tool_name" in
     Read)
-        advise "${PREFER}lean-ctx ctx_read is cheaper than native Read. Modes: full (before edit), anchored (full + anchors for ctx_patch), map (deps/exports), signatures (API surface), diff (after edit), lines:N-M (range), auto (default). Re-reads are cached (~13 tokens).${FALLBACK}"
+        advise "${PREFER}vctx read (mcp__vctx__read) checks the credential policy and audits the read. Modes: full (default; an unchanged file re-read whole answers in one line, fresh=true resends), lines:N-M (numbered range), signatures (outline).${FALLBACK}"
         ;;
     Grep)
-        advise "${PREFER}lean-ctx ctx_search returns more compact results than native Grep. For directory listings use ctx_tree; for symbol or meaning-based exploration use roam-code (roam_search_symbol, roam_context, roam_uses, roam_explore).${FALLBACK}"
+        advise "${PREFER}vctx search (mcp__vctx__search) checks the credential policy and caps the result. For directory listings use mcp__vctx__tree or mcp__vctx__glob; for symbol or meaning-based exploration use roam-code (roam_search_symbol, roam_context, roam_uses, roam_explore).${FALLBACK}"
         ;;
     WebSearch)
         advise "${PREFER}searxng_web_search (local SearXNG at http://localhost:4001) keeps web results local.${FALLBACK}"

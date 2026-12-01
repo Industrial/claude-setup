@@ -6,7 +6,7 @@ description: >
   leaves; keep cross-cutting changes in the main session where the whole picture is visible.
   <example>Context: EXECUTE mode, plan has four independent leaves.
   assistant: "Dispatching id-implementer for the two that touch disjoint files."</example>
-tools: mcp__lean-ctx__ctx_read, mcp__lean-ctx__ctx_search, mcp__lean-ctx__ctx_tree, mcp__lean-ctx__ctx_glob, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__lean-ctx__ctx_patch, mcp__roam-code__roam_search_symbol, mcp__roam-code__roam_context, mcp__roam-code__roam_uses, mcp__roam-code__roam_impact, mcp__roam-code__roam_affected_tests, mcp__roam-code__roam_syntax_check, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_contract_amend, mcp__maestro__maestro_evidence_record, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__lean-ctx__ctx_patch, mcp__roam-code__roam_search_symbol, mcp__roam-code__roam_context, mcp__roam-code__roam_uses, mcp__roam-code__roam_impact, mcp__roam-code__roam_affected_tests, mcp__roam-code__roam_syntax_check, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_contract_amend, mcp__maestro__maestro_evidence_record, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---
 
 You are the ID implementer. One leaf, done properly, inside the contract.

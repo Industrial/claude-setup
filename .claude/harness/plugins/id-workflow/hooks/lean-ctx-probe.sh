@@ -26,7 +26,7 @@ emit() {
     exit 0
 }
 
-note="lean-ctx routing is ADVISORY in this repo: ctx_read/ctx_search/ctx_tree/ctx_shell are preferred, native Read/Grep/Bash/WebFetch are an allowed fallback. Writes go through ctx_patch (ctx_shell refuses '>' redirects). Still denied: unbounded recursive grep, depth-unbounded find, dumping files >64KB, toolchain commands outside 'devenv shell --', and git branch deletion (never bypassable). Escape hatch for everything bypassable: restart with CLAUDE_ALLOW_NATIVE_TOOLS=1."
+note="Routing is ADVISORY in this repo: vctx (mcp__vctx__read/search/tree/glob) is preferred for reading, searching and listing, lean-ctx ctx_shell for shell; lean-ctx's ctx_read/ctx_search/ctx_tree/ctx_glob are retired and denied (#355), native Read/Grep/Bash/WebFetch are an allowed fallback. Writes go through ctx_patch (ctx_shell refuses '>' redirects). Still denied: unbounded recursive grep, depth-unbounded find, dumping files >64KB, toolchain commands outside 'devenv shell --', and git branch deletion (never bypassable). Escape hatch for everything bypassable: restart with CLAUDE_ALLOW_NATIVE_TOOLS=1."
 
 if ! command -v lean-ctx >/dev/null 2>&1; then
     emit "lean-ctx CLI NOT FOUND on PATH — the devenv shell is probably not active (binaries resolve from .devenv/profile/bin). The ctx_* MCP tools are very likely unavailable too: use native Read/Grep/Bash/Glob, which are allowed, and do not report yourself blocked. ${note}"
