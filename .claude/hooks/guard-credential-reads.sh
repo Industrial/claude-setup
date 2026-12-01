@@ -70,6 +70,9 @@ fi
 [ -r "$list" ] || deny "Credential guard: the credential list ($list) is missing, so no call can be checked. Refused (fail closed)."
 
 home="${HOME%/}"
+HIT=""
+HIT_KIND=""
+CMD_DIRS=()
 
 # ---- the list ----------------------------------------------------------------
 # kind: H = under $HOME, A = absolute, W = anywhere; dir: 1 = directory entry.
@@ -109,12 +112,14 @@ matches() {
             # shellcheck disable=SC2053
             if [[ $p == */$pat ]] || { [ "${entries_dir[$i]}" = 1 ] && [[ $p == */$pat/* ]]; }; then
                 HIT="${entries_raw[$i]}"
+                HIT_KIND=W
                 return 0
             fi
         else
             # shellcheck disable=SC2053
             if [[ $p == $pat ]] || [[ $p == $pat/* ]]; then
                 HIT="${entries_raw[$i]}"
+                HIT_KIND="${entries_kind[$i]}"
                 return 0
             fi
         fi
@@ -164,13 +169,37 @@ refuse() { # refuse <what> <entry>
     deny "Credential guard: refused, $1 is a credential location ($2 in ~/.claude/hooks/credential-paths.txt). Nothing ran. Agents do not read credentials through any tool: native Read/Grep/Glob, Bash, lean-ctx, roam-code, git or fetch. If a task truly needs one, stop and ask the user to do that step. Do not retry by another route."
 }
 
-# check_path <raw> <base> <walk: 1 = refuse roots at or above covered dirs too>
+# exists_for_command <raw> <abs>: status 0 when the word names a file that exists, at
+# the call's base or under any directory the command cd's into (CMD_DIRS).
+exists_for_command() {
+    local raw="$1" abs="$2" d
+    if [ -e "$abs" ] || [ -L "$abs" ]; then return 0; fi
+    case "$raw" in /* | '~'*) return 1 ;; esac
+    for d in "${CMD_DIRS[@]}"; do
+        absolute "$raw" "$d"
+        if [ -e "$ABS" ] || [ -L "$ABS" ]; then return 0; fi
+    done
+    return 1
+}
+
+# check_path <raw> <base> <walk: 1 = refuse roots at or above covered dirs too> [<in_cmd>]
+# in_cmd=1: the word comes from a command string. An anywhere-pattern hit (**/.env,
+# **/*.key, ...) then counts only when such a file exists: a word that names nothing
+# cannot leak anything, and command text is full of words like `.env.FOO` (a jq path)
+# or `id_rsa` (a grep pattern). Home and absolute entries (~/.ssh, /run/secrets) are
+# refused whether or not the file exists.
 check_path() {
-    local raw="$1" base="$2" walk="$3" abs real g n=0
+    local raw="$1" base="$2" walk="$3" in_cmd="${4:-0}" abs real g n=0
     [ -n "$raw" ] || return 0
     absolute "$raw" "$base"
     abs="$ABS"
-    if matches "$abs"; then refuse "'$raw'" "$HIT"; fi
+    if matches "$abs"; then
+        if [ "$in_cmd" = 1 ] && [ "$HIT_KIND" = W ] && ! exists_for_command "$raw" "$abs"; then
+            :
+        else
+            refuse "'$raw'" "$HIT"
+        fi
+    fi
     if [ -e "$abs" ] || [ -L "$abs" ]; then
         real="$(realpath -m -- "$abs" 2>/dev/null || true)"
         if [ -n "$real" ] && [ "$real" != "$abs" ] && matches "$real"; then
@@ -207,12 +236,19 @@ check_command() {
         printf '%s' "$cmd" | grep -Eq '(^|[;&|(`[:space:]])cp[[:space:]]+(-[[:alnum:]]*a[[:alnum:]]*|--archive)'; then
         walk=1
     fi
+    # Directories the command cd's into: relative words may resolve there too.
+    CMD_DIRS=()
+    while IFS= read -r tok; do
+        [ -n "$tok" ] || continue
+        absolute "$tok" "$base"
+        CMD_DIRS+=("$ABS")
+    done < <(printf '%s\n' "$cmd" | grep -oE '(^|[;&|(`[:space:]])(cd|pushd)[[:space:]]+[^;&|)[:space:]]+' | sed -E 's/^.*(cd|pushd)[[:space:]]+//' | tr -d "'\"")
     # Words are split on whitespace, quotes and shell punctuation, each distinct
     # word checked once. Flags and URL remnants (//host/...) are not paths.
     while IFS= read -r tok; do
         [ -n "$tok" ] || continue
         case "$tok" in -* | //*) continue ;; esac
-        check_path "$tok" "$base" "$walk"
+        check_path "$tok" "$base" "$walk" 1
     done < <(printf '%s\n' "$cmd" | tr " \t\r\n'\"\`;|&<>(){}=,:" '\n' | sort -u)
 }
 

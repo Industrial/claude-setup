@@ -303,6 +303,13 @@ The hook is wired in `settings.json`, not in the plugin: the plugin that runs is
 that changes only on a plugin update, while `settings.json` is read from this checkout. It has no
 escape variable, and it fails closed when its list is missing or an MCP call's input does not parse.
 
+In command text (Bash, Monitor, `ctx_shell`, `ctx_execute`), an anywhere-pattern (`.env`,
+`*.key`, `id_rsa*`, ...) counts only when such a file exists. It can exist here, or under a
+directory the command `cd`s into. A word that names nothing cannot leak anything, and command
+text is full of words like `.env.FOO` (a jq path) or `id_rsa` (a grep pattern). Home and
+absolute entries (`~/.ssh`, `/run/secrets`) are refused whether or not the file exists. Path
+arguments of tools stay strict.
+
 What it does **not** stop: a path assembled at run time (a variable, an encoding, a script file
 that opens it) passes a textual check, and MCP servers and hooks run with the operator's full
 access. Only OS-level isolation closes that: the sandbox (claude-setup #6) for Bash, per-session
