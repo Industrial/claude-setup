@@ -473,6 +473,15 @@ expect deny  "$(cred Bash "{\"command\":\"grep -rn oauth_token $cred_home/.confi
 expect deny  "$(cred mcp__lean-ctx__ctx_read '[1,2]')"                                       "unparseable MCP input fails closed"
 expect deny  "$(CLAUDE_CREDENTIAL_PATHS=/nonexistent cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')" "missing credential list fails closed"
 
+
+# Anywhere-patterns in command text count only when the file exists (here or under a cd).
+expect deny  "$(cred Bash '{"command":"cat .env"}')"                                           "Bash cat .env (exists)"
+expect deny  "$(cred Bash '{"command":"cd secrets && cat db.decrypted.yaml"}')"                "Bash cd into a dir, then read a plaintext secret there"
+expect deny  "$(cred Bash '{"command":"cat secrets/*.yaml"}')"                                 "Bash glob reaching an existing plaintext secret"
+expect allow "$(cred Bash '{"command":"jq .env.LEAN_CTX_DISABLED settings.json"}')"           "Bash jq path .env.X (no such file) is allowed"
+expect allow "$(cred Bash '{"command":"grep -n id_rsa src/main.rs"}')"                         "Bash grep for the word id_rsa (no such file) is allowed"
+expect deny  "$(cred Bash '{"command":"cat ~/.ssh/nothing-here"}')"                             "Bash home entries are refused even when the file is absent"
+expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"nothing/.env"}')"                       "path arguments stay strict: a missing .env is still refused"
 # Ordinary work stays allowed.
 expect allow "$(cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')"                     "ctx_read a source file"
 expect allow "$(cred mcp__lean-ctx__ctx_search '{"pattern":"main","path":"src"}')"          "ctx_search in the repo"
