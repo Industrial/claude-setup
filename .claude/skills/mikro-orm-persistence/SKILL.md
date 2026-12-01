@@ -123,4 +123,4 @@ Serialization for APIs: `wrap(entity).serialize()` / `serialize(entities)` — d
 ## Next
 
 - Migrations after schema change → `mikro-orm-migrations`
-- Effect `emPersistAndFlush` / `withOrmTransaction` → `mikro-orm-idclear`
+- Running flushes and transactions as Effects → `effect.ts-architect`

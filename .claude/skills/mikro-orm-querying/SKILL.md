@@ -152,4 +152,4 @@ Import EM from `@mikro-orm/postgresql` for typed QB.
 ## Next
 
 - Writes → `mikro-orm-persistence`
-- Effect `emFind` helpers → `mikro-orm-idclear`
+- Running queries as Effects → `effect.ts-architect`

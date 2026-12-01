@@ -137,4 +137,3 @@ Production: `orm.migrator.up()` with reviewed migration files.
 ## Next
 
 - Entity metadata → `mikro-orm-entities`
-- IdClear config paths → `mikro-orm-idclear`

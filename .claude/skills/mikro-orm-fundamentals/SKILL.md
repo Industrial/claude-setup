@@ -133,4 +133,4 @@ const orm = await MikroORM.init(
 - Define schemas → `mikro-orm-entities`
 - Reads → `mikro-orm-querying`
 - Writes / txs → `mikro-orm-persistence`
-- IdClear Effect wiring → `mikro-orm-idclear`
+- Wiring the ORM into Effect layers → `effect.ts-architect`

@@ -176,5 +176,5 @@ There's a memory entry in this repo that records the canonical path for the curr
 ## See also
 
 - `.definitively/programs/{pre-commit,pre-push}.yml` — the live programs in this repo.
-- `idclear-git-hooks-config` — the prek layer that emits exit codes and signals consumed by these programs. The two layers' contracts are coupled: if you change `pre-commit` hook output on the prek side, the `cli_outcome` here may need to widen.
+- The repo's prek configuration (`.pre-commit-config.yaml`) — the hook layer that emits exit codes and signals consumed by these programs. The two layers' contracts are coupled: if you change `pre-commit` hook output on the prek side, the `cli_outcome` here may need to widen.
 - `debug-mantra` — applies when `:unknown_outcome` first surfaces; reproduce with `definitively visualize` before patching.

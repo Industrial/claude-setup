@@ -170,4 +170,3 @@ Pair with an `onFlush` subscriber that rewrites DELETE → UPDATE (see `mikro-or
 
 - Queries → `mikro-orm-querying`
 - Flush / soft-delete subscriber → `mikro-orm-persistence`
-- IdClear `entityProps` helpers → `mikro-orm-idclear`
