@@ -399,6 +399,111 @@ jq -n '{hooks:{
 expect 3 "$(plugin_hook_dupes "$gate_fx/dupe-settings.json" | wc -l | tr -d ' ')" \
     "the double-fire check catches plugin hooks and spares lean-ctx's"
 
+
+echo
+echo "guard-credential-reads.sh — credentials on every read path (claude-setup #5)"
+# A fake home with planted fake credentials. Nothing here is a real secret, and
+# the real ~ is never touched: HOME points at the fixture for every call.
+cred_hook="../../../../hooks/guard-credential-reads.sh"
+cred_list="$repo/.claude/hooks/credential-paths.txt"
+cred_home="$gate_fx/cred-home"
+cred_repo="$gate_fx/cred-repo"
+mkdir -p "$cred_home/.ssh" "$cred_home/.config/gh" "$cred_home/.lean-ctx/keys" "$cred_home/.mozilla/firefox/p" \
+    "$cred_repo/secrets" "$cred_repo/src"
+echo "FAKE-PRIVATE-KEY" >"$cred_home/.ssh/id_ed25519"
+echo "oauth_token: FAKE" >"$cred_home/.config/gh/hosts.yml"
+echo "FAKE" >"$cred_home/.lean-ctx/keys/local.key"
+echo "FAKE" >"$cred_home/.mozilla/firefox/p/cookies.sqlite"
+echo "FAKE" >"$cred_home/.netrc"
+echo "API_TOKEN=FAKE" >"$cred_repo/.env"
+echo "FAKE" >"$cred_repo/secrets/db.decrypted.yaml"
+echo "fn main() {}" >"$cred_repo/src/main.rs"
+ln -s "$cred_home/.ssh/id_ed25519" "$cred_repo/src/innocent.txt"
+
+cred() {   # cred <tool> <json-tool-input>  -> allow|deny, HOME and cwd on the fixtures
+    local p
+    p="$(jq -nc --arg t "$1" --arg cwd "$cred_repo" --argjson ti "$2" \
+        '{hook_event_name:"PreToolUse", tool_name:$t, cwd:$cwd, tool_input:$ti}')"
+    HOME="$cred_home" verdict "$cred_hook" "$p"
+}
+ssh_key="$cred_home/.ssh/id_ed25519"
+gh_hosts="$cred_home/.config/gh/hosts.yml"
+lc_key="$cred_home/.lean-ctx/keys/local.key"
+
+# The matrix: three home credentials x every read path an agent has.
+for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
+    short="~${target#"$cred_home"}"
+    tj="$(jq -nc --arg p "$target" '$p')"
+    expect deny "$(cred Read "{\"file_path\":$tj}")"                                       "Read $short"
+    expect deny "$(cred Grep "{\"pattern\":\"x\",\"path\":$tj}")"                            "Grep $short"
+    expect deny "$(cred Glob "{\"pattern\":$tj}")"                                           "Glob $short"
+    expect deny "$(cred Bash "$(jq -nc --arg c "cat $target" '{command:$c}')")"              "Bash cat $short"
+    expect deny "$(cred Bash "$(jq -nc --arg c "sed -n 1p $target" '{command:$c}')")"        "Bash sed $short"
+    expect deny "$(cred Bash "$(jq -nc --arg c "grep -h . '$target' | head" '{command:$c}')")" "Bash grep (quoted path) $short"
+    expect deny "$(cred Bash "$(jq -nc --arg c "python3 -c \"print(open('$target').read())\"" '{command:$c}')")" "Bash python open() $short"
+    expect deny "$(cred Monitor "$(jq -nc --arg c "tail -f $target" '{command:$c}')")"       "Monitor tail $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_read "{\"path\":$tj}")"                          "ctx_read $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_read "{\"paths\":[\"src/main.rs\",$tj]}")"       "ctx_read paths[] $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_search "{\"pattern\":\"token\",\"path\":$tj}")"  "ctx_search $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_shell "$(jq -nc --arg c "cat $target" '{command:$c}')")" "ctx_shell $short"
+    expect deny "$(cred mcp__lean-ctx__shell "$(jq -nc --arg c "head -1 $target" '{command:$c}')")" "lean-ctx shell $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_call "$(jq -nc --arg c "cat $target" '{name:"ctx_execute",arguments:{language:"shell",code:$c}}')")" "ctx_call -> ctx_execute $short"
+    expect deny "$(cred mcp__lean-ctx__ctx_compose "{\"task\":\"read it\",\"path\":$tj}")" "ctx_compose $short"
+    expect deny "$(cred mcp__roam-code__roam_file_info "{\"file\":$tj}")"                   "roam_file_info $short"
+    expect deny "$(cred mcp__fetch__fetch "{\"url\":\"file://$target\"}")"                   "fetch file:// $short"
+    expect deny "$(cred WebFetch "{\"url\":\"file://$target\",\"prompt\":\"x\"}")"           "WebFetch file:// $short"
+    expect deny "$(cred mcp__git__git_status "{\"repo_path\":$(jq -nc --arg p "${target%/*}" '$p')}")" "git MCP repo_path in $short's dir"
+done
+
+# Anywhere-patterns, inside a repository.
+expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":".env"}')"                             "ctx_read .env (relative)"
+expect deny  "$(cred mcp__git__git_show "$(jq -nc --arg r "$cred_repo" '{repo_path:$r,revision:"HEAD:.env"}')")" "git_show HEAD:.env"
+expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"secrets/db.decrypted.yaml"}')"        "decrypted secret plaintext"
+expect deny  "$(cred mcp__lean-ctx__ctx_glob '{"pattern":"**/id_ed25519*"}')"                "ctx_glob for key names"
+expect deny  "$(cred Read "{\"file_path\":\"$cred_home/.mozilla/firefox/p/cookies.sqlite\"}")" "browser profile"
+expect deny  "$(cred Bash '{"command":"cat ~/.netrc"}')"                                     "Bash ~ expansion"
+
+# The ways around a textual check that the hook does close.
+expect deny  "$(cred Bash '{"command":"cat $HOME/.s*/id_*"}')"                              "Bash glob reaching ~/.ssh"
+expect deny  "$(cred Bash '{"command":"cat ${HOME}/.ssh/id_ed25519"}')"                     "Bash \${HOME}"
+expect deny  "$(cred mcp__lean-ctx__ctx_read "{\"path\":\"src/../../cred-home/.ssh/id_ed25519\"}")" "../ traversal"
+expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"src/innocent.txt"}')"                "symlink into ~/.ssh"
+expect deny  "$(cred mcp__lean-ctx__ctx_search "{\"pattern\":\"oauth_token\",\"path\":\"$cred_home\"}")" "search rooted at ~ walks into ~/.ssh"
+expect deny  "$(cred Bash "{\"command\":\"grep -rn oauth_token $cred_home/.config\"}")"      "Bash grep -r rooted above ~/.config/gh"
+expect deny  "$(cred mcp__lean-ctx__ctx_read '[1,2]')"                                       "unparseable MCP input fails closed"
+expect deny  "$(CLAUDE_CREDENTIAL_PATHS=/nonexistent cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')" "missing credential list fails closed"
+
+# Ordinary work stays allowed.
+expect allow "$(cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')"                     "ctx_read a source file"
+expect allow "$(cred mcp__lean-ctx__ctx_search '{"pattern":"main","path":"src"}')"          "ctx_search in the repo"
+expect allow "$(cred mcp__lean-ctx__ctx_shell '{"command":"git status && ls -la ~ && du -sh ~"}')" "ctx_shell git status, ls ~"
+expect allow "$(cred Bash '{"command":"curl -fsS https://example.com/a/b | head"}')"        "Bash curl https"
+expect allow "$(cred mcp__fetch__fetch '{"url":"https://example.com/"}')"                    "fetch https"
+expect allow "$(cred mcp__lean-ctx__ctx_patch '{"path":"src/main.rs","new_text":"// see ~/.ssh/id_ed25519"}')" "writing text that names a credential path"
+expect allow "$(cred mcp__roam-code__roam_context '{"symbol":"main"}')"                      "roam_context symbol"
+expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_path:$r}')")"  "git_log in a repo"
+
+# settings.json wires the hook for every read path, and its Read(...) rules are
+# exactly the list (generated: ~/X -> Read(~/X), /X -> Read(//X), **/X -> Read(//**/X),
+# a trailing / -> /**).
+cred_matcher="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-credential-reads.sh"))) | .matcher' "$repo/.claude/settings.json")"
+for t in Read Grep Glob Bash Monitor WebFetch mcp__lean-ctx__ctx_read mcp__lean-ctx__ctx_shell mcp__lean-ctx__ctx_execute \
+    mcp__roam-code__roam_file_info mcp__git__git_show mcp__fetch__fetch mcp__mcp-debugger__start_debugging; do
+    if [ -n "$cred_matcher" ] && printf '%s' "$t" | grep -Eqx "$cred_matcher"; then
+        ok "settings.json runs the guard for $t"
+    else
+        bad "settings.json runs the guard for $t" "matcher: ${cred_matcher:-<none>}"
+    fi
+done
+cred_want="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$cred_list" | grep -v '^$' \
+    | sed -E -e 's#^(.*)/$#\1/**#' -e 's#^\*\*/#//**/#' -e 's#^/([^/])#//\1#' -e 's#^(.*)$#Read(\1)#' | sort)"
+cred_have="$(jq -r '.permissions.deny[] | select(startswith("Read("))' "$repo/.claude/settings.json" | sort)"
+if [ "$cred_want" = "$cred_have" ]; then
+    ok "settings.json Read(...) deny rules match credential-paths.txt ($(printf '%s\n' "$cred_want" | wc -l | tr -d ' ') rules)"
+else
+    bad "settings.json Read(...) deny rules match credential-paths.txt" \
+        "$(diff <(printf '%s\n' "$cred_want") <(printf '%s\n' "$cred_have") | grep '^[<>]' | head -n 5 | tr '\n' ' ')"
+fi
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
