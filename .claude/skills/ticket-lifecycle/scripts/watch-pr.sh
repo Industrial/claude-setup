@@ -10,7 +10,7 @@
 # Run it through ctx_shell with run_in_background:true and a timeout_ms that
 # covers the whole CI run plus the merge, then poll with background_action:"status".
 #
-# Usage:  bash .claude/skills/ticket-to-pr/scripts/watch-pr.sh [<pr>] \
+# Usage:  bash .claude/skills/ticket-lifecycle/scripts/watch-pr.sh [<pr>] \
     #             [--interval 30] [--timeout-min 45] \
     #             [--no-merge-wait] [--merge-method squash|merge|rebase] [--no-update-branch]
 #

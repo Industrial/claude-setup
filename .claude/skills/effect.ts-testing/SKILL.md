@@ -364,7 +364,7 @@ export function createMockDatabase(): {
 #### Using the Mock in Tests
 
 ```typescript
-import { Database, createMockDatabase } from '@idclear/database'
+import { Database, createMockDatabase } from '@acme/database'
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { Effect, Layer } from 'effect'
 import { findRiskScoreEffect } from './findRiskScore'

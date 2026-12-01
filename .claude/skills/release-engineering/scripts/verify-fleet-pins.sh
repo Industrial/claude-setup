@@ -5,6 +5,9 @@
 # dotfiles lockfile revs + scope, functional suite spot-runs via the release tag.
 #
 # Usage: bash verify-fleet-pins.sh ; exit code 0 = all green.
+# Consumers outside this list (a private work monorepo, say) go in
+# EXTRA_PIN_FILES (space-separated program-assay.nix paths); add a chk line
+# under "functional" for any whose suite you also want spot-run.
 set -u
 V="0.2.1"                                          # <-- bump per release
 SRI="sha256-zaejB1zfDQ214UJizIq9ds33BLpD7SrwL+USZaR9LvY="  # <-- nix hash file --sri --type sha256 <tarball>
@@ -14,8 +17,9 @@ TARBALL="/tmp/assay-v${V}.tar.gz"                  # pre-download: curl -sL <rel
 FILES=(
   /data/Code/rust/test-loco-webapp/nix/devenv-modules/features/program-assay.nix
   /data/Code/rust/solana-yield-optimizer/nix/devenv-modules/features/program-assay.nix
-  /data/Code/idclear/monorepo/nix/devenv-modules/features/program-assay.nix
 )
+# shellcheck disable=SC2206  # word-splitting the list is the point
+FILES+=(${EXTRA_PIN_FILES:-})
 fail=0
 chk() { local label="$1"; shift; if "$@" >/dev/null 2>&1; then echo "PASS  $label"; else echo "FAIL  $label"; fail=1; fi; }
 
@@ -40,8 +44,6 @@ chk "devenv.lock diff is exactly one rev-line pair (no collateral input drift)" 
 echo "== functional (release binary via nix run tag) =="
 chk "test-loco-webapp 117/117" \
   bash -c "cd /data/Code/rust/test-loco-webapp && nix run github:Industrial/assay/v${V} -- run nix/devenv-modules 2>&1 | tail -1 | grep -q '117/117 passed'"
-chk "idclear/monorepo 138/138" \
-  bash -c "cd /data/Code/idclear/monorepo && nix run github:Industrial/assay/v${V} -- run nix/devenv-modules 2>&1 | tail -1 | grep -q '138/138 passed'"
 
 echo
 [ "$fail" -eq 0 ] && echo "RESULT: ALL CHECKS PASSED" || echo "RESULT: FAILURES PRESENT"

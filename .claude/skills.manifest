@@ -111,7 +111,6 @@ activate-tooling
 maestro
 new-skill
 skill-library
-ticket-to-pr
 ticket-lifecycle
 pre-push-ci
 improve-test-coverage
@@ -130,8 +129,6 @@ devenv-troubleshooting
 devenv-submodule-handling
 devenv-tool-update
 assay-run-tests
-idclear-cursor-nix-features
-idclear-git-hooks-config
 
 # --- rust -------------------------------------------------------------------
 rust-devenv
@@ -170,6 +167,3 @@ logto-management-api
 nextjs16-skills
 next-best-practices
 next-cache-components
-
-# --- this repo --------------------------------------------------------------
-idclear-e2e-suite

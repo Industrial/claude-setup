@@ -1,10 +1,10 @@
 {
-	"name": "idclear",
+	"name": "industrial",
 	"owner": {
-		"name": "IdClear"
+		"name": "Industrial"
 	},
 	"metadata": {
-		"description": "IdClear's Claude Code plugins."
+		"description": "Local Claude Code plugins shipped with claude-setup."
 	},
 	"plugins": [
 		{

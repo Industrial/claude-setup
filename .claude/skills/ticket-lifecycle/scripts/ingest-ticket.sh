@@ -6,7 +6,7 @@
 # files (curl -o, redirects), so the download has to live in a file that
 # ctx_shell merely *runs*. That is the whole reason this exists.
 #
-# Usage:  bash .claude/skills/ticket-to-pr/scripts/ingest-ticket.sh <issue-number>
+# Usage:  bash .claude/skills/ticket-lifecycle/scripts/ingest-ticket.sh <issue-number>
 # Output: .tmp/tickets/<n>/{ticket.json,ticket.md,attachments.tsv,att-NN.<ext>}
 #         plus a manifest on stdout — read that, then native-Read each image.
 set -euo pipefail

@@ -723,24 +723,6 @@ name to `.claude/skills.manifest` and run
 |---|---|
 | `id-ship` | ID SHIP mode: Git/GitHub operations only. Use when releasing completed work. |
 
-## `idclear-docker-compose-modes_`
-
-| Skill | What it covers |
-|---|---|
-| `idclear-docker-compose-modes` | idclear monorepo Docker Compose dev vs production modes for test-nextjs, ng-client, and risk-calculator. Covers local dev servers (HMR), comment-toggle prod-local image for test-nextjs, and COMPOSE... |
-
-## `idclear-logto-monorepo_`
-
-| Skill | What it covers |
-|---|---|
-| `idclear-logto-monorepo` | idclear monorepo Logto integration — libs/logto Management API client, @idclear/authentication policy, test-nextjs @logto/next proxy and Effect LogtoService, logto-init bootstrap, and e2e Logto flo... |
-
-## `idclear-vps-testing-deploy_`
-
-| Skill | What it covers |
-|---|---|
-| `idclear-vps-testing-deploy` | Deploy idclear to the testing VPS (SSH targ@212.227.30.157, testing.idclear.com) via docker compose prod overlay. Use when user asks to deploy, redeploy, push to VPS, verify testing.idclear.com, SS... |
-
 ## `impact-effort_`
 
 | Skill | What it covers |
@@ -854,12 +836,6 @@ name to `.claude/skills.manifest` and run
 | Skill | What it covers |
 |---|---|
 | `mcp-server-skills` | Pattern for building MCP servers in Next.js with mcp-handler, shared Zod schemas, and reusable server actions. |
-
-## `mikro-orm-idclear_`
-
-| Skill | What it covers |
-|---|---|
-| `mikro-orm-idclear` | Applies MikroORM v7 inside the IdClear monorepo: @idclear/db Effect tags and layers, request-scoped EntityManager forking, emFind/emFlush helpers, entityProps recipes, soft-delete and audit subscri... |
 
 ## `next-upgrade_`
 

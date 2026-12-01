@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One git worktree per ticket, under the current checkout's gitignored .tmp/,
-# created off origin/$BASE_BRANCH (default staging) and removed again once the
+# created off origin/$BASE_BRANCH (default main) and removed again once the
 # work has landed.
 #
 # The worktree lives INSIDE the working tree on purpose: the write-path guard
@@ -18,7 +18,7 @@
 #
 # `open` is idempotent: an existing worktree for the ticket is reused, and an
 # existing local or remote branch is checked out rather than recreated, unless
-# that branch's PR has already MERGED. A ticket dragged back from Staging to
+# that branch's PR has already MERGED. A ticket dragged back from Deployed to
 # Ready is rework, and continuing its squash-merged branch would pile new work
 # onto stale history. It gets a fresh `-r2`, `-r3`, … branch off the base branch.
 # This check needs `gh`; without it a branch is assumed unmerged.
@@ -28,13 +28,13 @@
 # can hurt. --force overrides that. Branches are never deleted (the guard hook
 # forbids it, and GitHub's delete-on-merge already handles the remote one).
 #
-# Env:  BASE_BRANCH=staging   the branch worktrees start from and PRs land on
-#       BOARD_REPO=idclear/monorepo   where `open` looks for a branch's merged PR
+# Env:  BASE_BRANCH=main      the branch worktrees start from and PRs land on
+#       BOARD_REPO=Industrial/nixos-dotfiles   where `open` looks for a branch's merged PR
 #
 # Exit: 0 ok · 1 refused (dirty / unpushed) · 2 no worktree · 64 usage.
 set -euo pipefail
 
-base_branch="${BASE_BRANCH:-staging}"
+base_branch="${BASE_BRANCH:-main}"
 
 usage() { sed -n '9,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 64; }
 
@@ -107,7 +107,7 @@ case "$cmd" in
         # A branch whose PR merged is finished history, not work in progress.
         merged() {
             command -v gh >/dev/null 2>&1 || return 1
-            [ -n "$(gh pr list --repo "${BOARD_REPO:-idclear/monorepo}" --head "$1" \
+            [ -n "$(gh pr list --repo "${BOARD_REPO:-Industrial/nixos-dotfiles}" --head "$1" \
                 --state merged --json number --jq '.[0].number // empty' 2>/dev/null)" ]
         }
 
@@ -138,8 +138,8 @@ case "$cmd" in
             done
             git worktree add -q --no-track -b "$name" "$wt" "origin/$base_branch" >&2
         fi
-        # Light by default: the code never needs .claude-setup, and the devenv
-        # modules are vendored under nix/devenv-modules/.
+        # Light by default: most changes never touch a submodule; pass
+        # --submodules for the ones that do.
         if [ "$submodules" = 1 ]; then
             git -C "$wt" submodule update --init --recursive -q >&2
         fi

@@ -4,7 +4,7 @@ paths:
   - "**/*.ts"
   - "**/*.tsx"
 description: >-
-  Next.js App Router + React with Effect.ts via @idclear/effect-react: ServerAppLayer
+  Next.js App Router + React with Effect.ts via @acme/effect-react: ServerAppLayer
   and ClientAppLayer, useServerEffect on RSC, useEffectQuery/useEffectMutation on client,
   mutations through API routes. Never ship server Live layers to the client bundle.
 category: framework
@@ -16,7 +16,7 @@ color: purple
 
 ## Purpose
 
-This skill describes the **target architecture** for React applications that use Effect.ts with Next.js App Router and **`@idclear/effect-react`**. It covers where Effects run, how server and client layers stay separate, and how UI code stays type-safe without leaking server dependencies into the browser bundle.
+This skill describes the **target architecture** for React applications that use Effect.ts with Next.js App Router and **`@acme/effect-react`**. It covers where Effects run, how server and client layers stay separate, and how UI code stays type-safe without leaking server dependencies into the browser bundle.
 
 **Use this skill when**: Building or refactoring RSC pages, client components, API route handlers, or feature folders that combine React with Effect programs.
 
@@ -26,7 +26,7 @@ This skill describes the **target architecture** for React applications that use
 - `effect.ts-architect` — Tags, Layers, services, errors
 - `effect.ts-testing` — Layer-based tests (never `vi.mock` Effect services)
 
-**Canonical library**: `@idclear/effect-react` (`libs/effect-react`) — hooks and SSR helpers. This is the project's React integration; do not assume a separate npm `@effect/react` package.
+**Canonical library**: `@acme/effect-react` (`libs/effect-react`) — hooks and SSR helpers. This is the project's React integration; do not assume a separate npm `@effect/react` package.
 
 ---
 
@@ -151,10 +151,10 @@ export const ClientAppLayer = Layer.mergeAll(
 
 ## Server: React Server Components
 
-Server components may be `async`. Run Effects with `@idclear/effect-react/ssr`:
+Server components may be `async`. Run Effects with `@acme/effect-react/ssr`:
 
 ```typescript
-import { useServerEffect } from '@idclear/effect-react/ssr'
+import { useServerEffect } from '@acme/effect-react/ssr'
 import { Effect } from 'effect'
 import { ServerAppLayer } from '@/layers/ServerAppLayer'
 import { UserService } from '@/features/users/services/UserService'
@@ -194,7 +194,7 @@ API routes are the **server execution boundary** for client mutations and fetche
 ```typescript
 import { Effect } from 'effect'
 import { ServerAppLayer } from '@/layers/ServerAppLayer'
-import { validateRequest } from '@idclear/effect-schema'
+import { validateRequest } from '@acme/effect-schema'
 import { SubscribeInputSchema } from '@/features/auth/domain/subscribe-input'
 
 export async function POST(request: Request) {
@@ -217,7 +217,7 @@ Keep handlers thin: validate → single application program → JSON response.
 
 ## Client: hooks (not async components)
 
-Client components stay **synchronous**. Use `@idclear/effect-react` hooks; they call `Effect.runPromise` internally with optional `layer: ClientAppLayer`.
+Client components stay **synchronous**. Use `@acme/effect-react` hooks; they call `Effect.runPromise` internally with optional `layer: ClientAppLayer`.
 
 ### Server ↔ client symmetry
 
@@ -233,7 +233,7 @@ Client components stay **synchronous**. Use `@idclear/effect-react` hooks; they 
 ```typescript
 'use client'
 
-import { useEffectQuery } from '@idclear/effect-react'
+import { useEffectQuery } from '@acme/effect-react'
 import { Effect } from 'effect'
 import { ClientAppLayer } from '@/layers/ClientAppLayer'
 import { ProfileService } from '@/features/auth/services/ProfileService'
@@ -259,7 +259,7 @@ export function ProfileList() {
 }
 ```
 
-Memoize the Effect if dependencies are stable and construction is expensive (see `@idclear/effect-react` README).
+Memoize the Effect if dependencies are stable and construction is expensive (see `@acme/effect-react` README).
 
 ### `useEffectMutation` + API routes
 
@@ -268,7 +268,7 @@ Client mutations **must not** call server actions for Effect-backed work. Call a
 ```typescript
 'use client'
 
-import { useEffectMutation } from '@idclear/effect-react'
+import { useEffectMutation } from '@acme/effect-react'
 import { Effect } from 'effect'
 import { ClientAppLayer } from '@/layers/ClientAppLayer'
 import { HttpClient } from '@effect/platform'
@@ -313,7 +313,7 @@ When the API returns business failures (409, validation), model JSON as a discri
 
 ```typescript
 import { Schema } from 'effect'
-import { useEffectFormSubmit } from '@idclear/effect-react'
+import { useEffectFormSubmit } from '@acme/effect-react'
 import { ClientAppLayer } from '@/layers/ClientAppLayer'
 
 const FormSchema = Schema.Struct({ email: Schema.String, name: Schema.String })
@@ -335,7 +335,7 @@ export function RegisterForm() {
 }
 ```
 
-Validate on the server again in the route handler with the same Schema (`@idclear/effect-schema` / `Schema.decodeUnknown`).
+Validate on the server again in the route handler with the same Schema (`@acme/effect-schema` / `Schema.decodeUnknown`).
 
 ---
 
@@ -394,7 +394,7 @@ When client and server capabilities differ, split programs: `loadProfilePageServ
 | One `*Live` for both environments | Pulls server code into client bundle | `*ServerLive` / `*ClientLive` |
 | `useEffect` + manual `fetch` + `useState` | Loses typed errors, DI, and testability | `useEffectQuery` / `useEffectMutation` |
 | Effect programs in every click handler | Repetitive `runPromise` / error handling | Mutation hook or shared `useEffectMutation` |
-| Importing `@idclear/frontend/effect` server layers in client | Bundle bleed | Client Live + HTTP to API |
+| Importing `@acme/frontend/effect` server layers in client | Bundle bleed | Client Live + HTTP to API |
 | Async client component | Invalid React | Sync component + hooks |
 
 ---
@@ -416,9 +416,9 @@ When client and server capabilities differ, split programs: `loadProfilePageServ
 
 | Package | Use |
 |---------|-----|
-| `@idclear/effect-react` | Hooks + `useServerEffect` / `serverRenderEffect` |
-| `@idclear/effect-schema` | Request/response Schema validation in API routes |
-| `@idclear/effect-services` | Shared errors (`RenderError`, `ValidationError`, etc.) |
+| `@acme/effect-react` | Hooks + `useServerEffect` / `serverRenderEffect` |
+| `@acme/effect-schema` | Request/response Schema validation in API routes |
+| `@acme/effect-services` | Shared errors (`RenderError`, `ValidationError`, etc.) |
 | `effect` | Core Effect types and combinators |
 
 For Layer design and service naming, follow `effect.ts-architect`. For test doubles, follow `effect.ts-testing`.

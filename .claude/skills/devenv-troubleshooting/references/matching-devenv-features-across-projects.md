@@ -1,15 +1,15 @@
-# Matching idclear/monorepo Feature Set in Other Projects
+# Matching a Reference Project's devenv Feature Set in Other Projects
 
 ## Purpose
-Guide for ensuring consistent tool availability across projects by matching the devenv feature set from the idclear/monorepo repository.
+Guide for ensuring consistent tool availability across projects by matching the devenv feature set of a reference repository.
 
 ## Background
-The idclear/monorepo repository serves as a reference for a fully-featured devenv setup with standard tools like Maestro, Claude Code, Context7 MCP server, etc. When working on other projects (like solana-yield-optimizer), it's useful to replicate this feature set to ensure consistent development experience.
+A well-equipped repository (call it the reference project) serves as a reference for a fully-featured devenv setup with standard tools like Maestro, Claude Code, Context7 MCP server, etc. When working on other projects (like solana-yield-optimizer), it's useful to replicate this feature set to ensure consistent development experience.
 
 ## Comparing Feature Sets
 
-### idclear/monorepo Enabled Features (from devenv.nix)
-Based on inspection of `/data/Code/idclear/monorepo/devenv.nix`:
+### Reference project: Enabled Features (from devenv.nix)
+Based on inspection of `<reference>/devenv.nix` (a TypeScript monorepo):
 
 ```nix
 local.features = {
@@ -46,15 +46,15 @@ To match this feature set in `/data/Code/rust/solana-yield-optimizer/devenv.nix`
    ```
 
 2. **Note intentional differences**:
-   - `program-roam-code`: idclear/monorepo has `false`, solana-yield-optimizer may want `true` for Rust navigation
+   - `program-roam-code`: the reference project has `false`, solana-yield-optimizer may want `true` for Rust navigation
    - Additional project-specific features may be needed (env-bindgen, languages-rust, etc.)
 
 ## Step-by-Step Matching Process
 
-1. **Export idclear/monorepo feature list**:
+1. **Export the reference project's feature list**:
    ```bash
-   # From idclear/monorepo directory
-   grep -o 'local\.features\.[a-zA-Z0-9\-]*\.enable\s*=\s*true' devenv.nix | cut -d. -f3 | sort > idclear-features.txt
+   # From the reference project's directory
+   grep -o 'local\.features\.[a-zA-Z0-9\-]*\.enable\s*=\s*true' devenv.nix | cut -d. -f3 | sort > reference-features.txt
    ```
 
 2. **Export current project feature list**:
@@ -65,7 +65,7 @@ To match this feature set in `/data/Code/rust/solana-yield-optimizer/devenv.nix`
 
 3. **Find missing features**:
    ```bash
-   comm -23 <(sort idclear-features.txt) <(sort current-features.txt)
+   comm -23 <(sort reference-features.txt) <(sort current-features.txt)
    ```
 
 4. **Add missing features to devenv.nix**:
@@ -82,7 +82,7 @@ To match this feature set in `/data/Code/rust/solana-yield-optimizer/devenv.nix`
 
 ## Specific Fixes Applied in This Session
 
-In the solana-yield-optimizer repository, the following were added to match idclear/monorepo:
+In the solana-yield-optimizer repository, the following were added to match the reference project:
 
 ```nix
 local.features.program-maestro.enable = true;

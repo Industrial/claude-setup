@@ -41,7 +41,7 @@ reclassify before committing:
 When the user asks to "check skills for X" or "audit skills":
 
 1. **Inventory first-party skills.** The `workflow/`, `engineering/`, `git/`,
-   `linux/`, `hermes-tool-routing-hooks/`, and `*idclear-*`-prefixed skills
+   `linux/`, `hermes-tool-routing-hooks/`, and repo-prefixed (`<repo>-*`) skills
    are first-party. Vendored upstream skills (Anthropic, Nous Research,
    Community) are out of scope unless the user names them.
 2. **Read each skill end-to-end.** Do not grep-only — tells often hide in
