@@ -69,7 +69,7 @@
       {
         "hooks": [
           {
-            "command": "\"$HOME\"/.claude/hooks/lean-ctx-rewrite-gate.sh",
+            "command": "/run/current-system/sw/bin/lean-ctx hook rewrite",
             "type": "command"
           }
         ],

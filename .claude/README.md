@@ -115,7 +115,6 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
 | `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not lint or typecheck | `CLAUDE_SKIP_STOP_GATE=1` |
 | `guard-credential-reads.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a listed credential location; see "Credentials" | none |
-| `lean-ctx-rewrite-gate.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (Bash) | lean-ctx's command rewrite, skipped under the sandbox profile; see "Sandbox profile" | `CLAUDE_SANDBOX_PROFILE` (set by the profile) |
 | `test-hooks.sh` | — | The suite for all of the above: `bash plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
@@ -322,7 +321,7 @@ a **named profile**, not as the default (claude-setup #6). Start a session under
 ~/.claude/bin/claude-sandboxed [claude args...]     # from inside a linked git worktree
 ```
 
-The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and adds
+The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and `LEAN_CTX_DISABLED=1` and adds
 [`sandbox/strict.json`](sandbox/strict.json) with `--settings`. The profile sets:
 
 - **Strict mode.** `enabled`, `failIfUnavailable`, and `allowUnsandboxedCommands: false` (no
@@ -343,10 +342,13 @@ The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and adds
 
 **The lean-ctx rewrite.** `lean-ctx hook rewrite` wraps `git`, `gh` and dozens of other commands
 in `lean-ctx -c '…'`. Under the sandbox that defeats `excludedCommands`: a rewritten `git push`
-runs sandboxed and fails. A settings overlay can add hooks but not remove them. So
-`settings.json` runs the rewrite through `hooks/lean-ctx-rewrite-gate.sh`, which passes commands
-through untouched when `CLAUDE_SANDBOX_PROFILE` is set. Without the variable it is exactly the
-old hook.
+runs sandboxed and fails. The hook cannot be switched off in the profile: a settings overlay can
+add hooks but not remove them. It cannot be gated in `settings.json` either. lean-ctx re-writes
+its own hook entries there every time its MCP server starts (a gate shipped in #19 was replaced
+within minutes). So the profile sets `LEAN_CTX_DISABLED=1`, through the wrapper's environment,
+which hooks inherit, and through the profile's `env`. With it, `lean-ctx hook rewrite` returns
+the command unchanged. The lean-ctx MCP tools keep working (checked: `ctx_read` answers under
+the variable).
 
 **Measured** on drakkar, 2026-12-01 (Claude Code 2.1.330): headless `claude -p` sessions, one
 workload each, plus an interactive bypass session in a pty.
@@ -362,9 +364,10 @@ workload each, plus an interactive bypass session in a pty.
 | `bin/with-devenv assay run …` | works |
 | `bin/with-devenv gh api user` (excluded) | works |
 | commit inside a linked worktree | works |
-| `git push` | works only with the rewrite gated (rewritten, it runs sandboxed and ssh fails) |
+| `git push` | works only with the lean-ctx rewrite off (rewritten, it runs sandboxed and ssh fails) |
 | `git worktree add` from a main checkout | **fails**: the main checkout's `.git` stays read-only even when listed in `allowWrite` |
 | `ssh host …` | **fails**: inside the namespace the store-owned `ssh_config.d` has a "bad owner", and `~/.ssh` is denied |
+| `git status` in the working directory | shows `.bashrc`, `.gitconfig`, `.profile`, `.vscode`, `.idea` … as untracked: the sandbox mounts protective placeholders there. They exist only inside the sandbox, but `git add -A` would stage them, so stage explicit paths |
 
 The wave-1 stall (#6, "violations stall instead of failing") did not reproduce on any workload,
 headless or interactive.

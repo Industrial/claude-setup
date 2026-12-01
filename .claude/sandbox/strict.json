@@ -6,7 +6,8 @@
     "what it breaks, and why it is not on by default."
   ],
   "env": {
-    "CLAUDE_SANDBOX_PROFILE": "strict"
+    "CLAUDE_SANDBOX_PROFILE": "strict",
+    "LEAN_CTX_DISABLED": "1"
   },
   "permissions": {
     "deny": [

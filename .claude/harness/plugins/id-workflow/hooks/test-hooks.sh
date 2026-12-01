@@ -514,7 +514,7 @@ expect false "$(jq -r '(.sandbox.enabled // false) | tostring' "$sb_settings")" 
 expect true  "$(jq -r '.sandbox.enabled == true and .sandbox.failIfUnavailable == true and .sandbox.allowUnsandboxedCommands == false' "$sb_profile")" \
     "profile: enabled, fail if unavailable, no unsandboxed retry"
 expect true  "$(jq -r '.sandbox.network.strictAllowlist == true' "$sb_profile")" "profile: hosts off the allowlist are denied, not prompted"
-expect strict "$(jq -r '.env.CLAUDE_SANDBOX_PROFILE // empty' "$sb_profile")" "profile: exports CLAUDE_SANDBOX_PROFILE for the rewrite gate"
+expect strict "$(jq -r '.env.CLAUDE_SANDBOX_PROFILE // empty' "$sb_profile")" "profile: exports CLAUDE_SANDBOX_PROFILE"
 for t in mcp__lean-ctx__ctx_shell mcp__lean-ctx__shell mcp__lean-ctx__ctx_call mcp__lean-ctx__ctx_execute mcp__mcp-debugger__start_debugging; do
     expect true "$(jq -r --arg t "$t" '.permissions.deny | index($t) != null' "$sb_profile")" "profile denies $t (it would run outside the sandbox)"
 done
@@ -525,16 +525,26 @@ sb_missing="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$r
 [ -z "$sb_missing" ] && ok "profile: credentials.files denies every literal entry of credential-paths.txt" \
     || bad "profile: credentials.files denies every literal entry of credential-paths.txt" "missing: $(printf '%s' "$sb_missing" | tr '\n' ' ')"
 
-# The lean-ctx rewrite runs through the gate, which steps aside under the profile.
-gate="$repo/.claude/hooks/lean-ctx-rewrite-gate.sh"
-expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx-rewrite-gate.sh"))] | length' "$sb_settings")" "settings.json runs the lean-ctx rewrite through the gate"
-expect 0 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx hook rewrite"))] | length' "$sb_settings")" "settings.json has no ungated lean-ctx rewrite"
-sb_stub="$gate_fx/lean-ctx-stub"
-printf '#!/usr/bin/env bash\ncat >/dev/null\necho REWRITTEN\n' >"$sb_stub"
-chmod +x "$sb_stub"
-expect REWRITTEN "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | LEAN_CTX_BIN="$sb_stub" env -u CLAUDE_SANDBOX_PROFILE bash "$gate")" "gate: without the profile, the rewrite runs"
-expect "" "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | CLAUDE_SANDBOX_PROFILE=strict LEAN_CTX_BIN="$sb_stub" bash "$gate")" "gate: under the profile, commands pass untouched"
-expect "" "$(echo '{}' | LEAN_CTX_BIN=/nonexistent env -u CLAUDE_SANDBOX_PROFILE bash "$gate")" "gate: no lean-ctx binary, no output (fail open, like a missing hook)"
+# lean-ctx's Bash rewrite (`lean-ctx -c '<cmd>'`) defeats excludedCommands. lean-ctx rewrites
+# its own hook entries in settings.json at every MCP start, so the hook cannot be gated there;
+# the profile turns the rewrite off with LEAN_CTX_DISABLED instead (the MCP tools keep working).
+expect 1 "$(jq -r '.env.LEAN_CTX_DISABLED // empty' "$sb_profile")" "profile: LEAN_CTX_DISABLED=1 turns lean-ctx's rewrite off"
+if grep -q '^export LEAN_CTX_DISABLED=1$' "$repo/.claude/bin/claude-sandboxed"; then
+    ok "claude-sandboxed exports LEAN_CTX_DISABLED=1 before claude starts (hooks inherit it)"
+else
+    bad "claude-sandboxed exports LEAN_CTX_DISABLED=1 before claude starts" "missing"
+fi
+expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx hook rewrite"))] | length' "$sb_settings")" \
+    "settings.json keeps lean-ctx's own rewrite entry, the form lean-ctx re-writes at every start"
+lc_bin="$(command -v lean-ctx || true)"
+if [ -n "$lc_bin" ]; then
+    expect "" "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | LEAN_CTX_DISABLED=1 "$lc_bin" hook rewrite 2>/dev/null | jq -r '.hookSpecificOutput.updatedInput.command // empty')" \
+        "lean-ctx: with LEAN_CTX_DISABLED=1, git push is not rewritten"
+    expect true "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | env -u LEAN_CTX_DISABLED "$lc_bin" hook rewrite 2>/dev/null | jq -r '(.hookSpecificOutput.updatedInput.command // "") | test("lean-ctx")')" \
+        "lean-ctx: without it, git push is rewritten (the case the profile guards against)"
+else
+    ok "lean-ctx not installed here; its rewrite behaviour is checked where it is"
+fi
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

@@ -13,6 +13,11 @@ profile="${here}/sandbox/strict.json"
 [ -f "${profile}" ] || { echo "claude-sandboxed: no profile at ${profile}" >&2; exit 1; }
 
 export CLAUDE_SANDBOX_PROFILE=strict
+# lean-ctx rewrites git/gh/... into `lean-ctx -c`, which defeats excludedCommands (a rewritten
+# git push runs sandboxed and fails). lean-ctx re-writes its hook entries in settings.json at
+# every MCP start, so the hook cannot be gated there; LEAN_CTX_DISABLED=1 turns the rewrite off
+# for this session and its hooks, while the lean-ctx MCP tools keep working.
+export LEAN_CTX_DISABLED=1
 exec claude --settings "${profile}" \
-    --append-system-prompt "This session runs under the strict sandbox profile (claude-setup #6). Shell commands go through the native Bash tool, which is sandboxed: writes outside the working directory, network outside the allowlist and reads of credential paths fail. The lean-ctx shell tools (ctx_shell, shell, ctx_call, ctx_execute) and mcp-debugger launches are denied here because they would run outside the sandbox; use Bash. ssh to hosts and git worktree add from a main checkout do not work inside the sandbox; if a task needs them, stop and say so." \
+    --append-system-prompt "This session runs under the strict sandbox profile (claude-setup #6). Shell commands go through the native Bash tool, which is sandboxed: writes outside the working directory, network outside the allowlist and reads of credential paths fail. The lean-ctx shell tools (ctx_shell, shell, ctx_call, ctx_execute) and mcp-debugger launches are denied here because they would run outside the sandbox; use Bash. ssh to hosts and git worktree add from a main checkout do not work inside the sandbox; if a task needs them, stop and say so. git status shows sandbox placeholder files (.bashrc, .gitconfig, .vscode ...) as untracked: never git add -A, stage explicit paths." \
     "$@"
