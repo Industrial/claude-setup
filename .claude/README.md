@@ -42,7 +42,7 @@ renames.tsv            source directories whose basename is a bad skill name
 `check-payload` is referenced here and by `skills.manifest` but does not exist in this payload;
 nothing currently enforces the roster budget automatically.
 
-`settings.json` carries no hooks at all; `extraKnownMarketplaces` and `enabledPlugins` declare
+`settings.json` carries none of the plugin's hooks (only lean-ctx's and the credential guard, see "Credentials"); `extraKnownMarketplaces` and `enabledPlugins` declare
 the plugin instead. Claude Code does **not** auto-install a declared plugin
 ([#23737](https://github.com/anthropics/claude-code/issues/23737), closed as a duplicate of a
 not-planned bug), so the plugin has to be installed once by hand. Until it is, there are no
@@ -114,6 +114,7 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 | `session-id-context.sh` | SessionStart | Re-injects mode/lane/task after resume or compaction | — |
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
 | `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not lint or typecheck | `CLAUDE_SKIP_STOP_GATE=1` |
+| `guard-credential-reads.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a listed credential location; see "Credentials" | none |
 | `test-hooks.sh` | — | The suite for all of the above: `bash plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
@@ -275,6 +276,42 @@ mode permits (green recon, yellow planning, cyan write-enabled). With ID disenga
 model and branch. It reads one JSON file and two git plumbing calls — never call `maestro` from it,
 that costs ~200 ms per render.
 
+## Credentials: denied on every read path
+
+No agent tool reads a credential (claude-setup #5). One list,
+[`hooks/credential-paths.txt`](hooks/credential-paths.txt), names the locations: `~/.ssh`,
+`~/.gnupg`, age and sops keys, private keys anywhere (`id_*`, `*.key`, `*.pem`, `*.p12`),
+`~/.config/gh`, `~/.netrc`, registry and cloud tokens, agent tokens (`.credentials.json`,
+`~/.lean-ctx/keys`), `.env` and `.env.*` anywhere, decrypted secrets (`/run/secrets*`,
+`/run/agenix*`, `*.decrypted*`), keyrings, browser profiles and chat-app profiles. The
+sops-encrypted files in a repository's `secrets/` stay readable: they are ciphertext.
+
+Two mechanisms enforce the list, because neither covers every route alone:
+
+| Mechanism | Covers |
+|---|---|
+| `settings.json` `permissions.deny`, `Read(...)` rules generated from the list | native Read, Grep, Glob, and the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...) |
+| `hooks/guard-credential-reads.sh`, PreToolUse on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash, Monitor, `ctx_shell` or `ctx_execute` command; every path argument of the lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
+
+Permission rules cannot see MCP arguments (a `mcp__server__tool(...)` rule is dropped at load), so
+without the hook `ctx_read ~/.ssh/id_ed25519` would succeed: the path the rule files force is the one
+no deny rule touched. `test-hooks.sh` proves each route is denied against a fake home with planted
+fake credentials, checks that the `Read(...)` rules match the list exactly, and that the hook's
+matcher covers every read tool.
+
+The hook is wired in `settings.json`, not in the plugin: the plugin that runs is an installed copy
+that changes only on a plugin update, while `settings.json` is read from this checkout. It has no
+escape variable, and it fails closed when its list is missing or an MCP call's input does not parse.
+
+What it does **not** stop: a path assembled at run time (a variable, an encoding, a script file
+that opens it) passes a textual check, and MCP servers and hooks run with the operator's full
+access. Only OS-level isolation closes that: the sandbox (claude-setup #6) for Bash, per-session
+microVMs (nixos-dotfiles #353) for everything. Anything an agent read before the list existed may
+still sit in lean-ctx's archives (`ctx_expand`).
+
+To add a location: add a line to `credential-paths.txt`, add the matching `Read(...)` rule to
+`settings.json` (`~/X` → `Read(~/X)`, `/X` → `Read(//X)`, `**/X` → `Read(//**/X)`, a trailing
+`/` → `/**`), and run `test-hooks.sh`.
 ## Settings
 
 `settings.json` is committed and shared. `settings.local.json` is per-machine and gitignored; keep
