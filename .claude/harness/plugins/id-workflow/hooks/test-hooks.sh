@@ -352,11 +352,52 @@ else
 fi
 
 # settings.json must not re-declare the hooks the plugin owns, or both fire.
-if jq -e '.hooks' "$repo/.claude/settings.json" >/dev/null 2>&1; then
-    bad "settings.json declares no hooks" "hooks live in the plugin; duplicates double-fire"
+# It may declare hooks of its own: lean-ctx's (`lean-ctx hook observe|rewrite|
+# redirect|read-dedup`) are wired there on purpose and are not the plugin's. So
+# the rule is not "no hooks", it is "none of the plugin's": no settings hook may
+# repeat a hooks.json command, point into the plugin (CLAUDE_PLUGIN_ROOT, the
+# id-workflow hooks dir), or run one of the plugin's hook scripts by any path.
+plugin_hook_dupes() {   # plugin_hook_dupes <settings.json> -> offending commands
+    local settings="$1" cmd word plugin_cmds plugin_scripts
+    plugin_cmds="$(jq -r '..|.command? // empty' "$hooks_json" 2>/dev/null)"
+    plugin_scripts="$(printf '%s\n' "$plugin_cmds" | sed 's/.*\///')"
+    while IFS= read -r cmd; do
+        [ -n "$cmd" ] || continue
+        if printf '%s\n' "$plugin_cmds" | grep -qxF -- "$cmd"; then
+            printf '%s\n' "$cmd"; continue
+        fi
+        case "$cmd" in
+            *CLAUDE_PLUGIN_ROOT*|*id-workflow/hooks/*|*"$here"/*) printf '%s\n' "$cmd"; continue ;;
+        esac
+        for word in $cmd; do
+            word="${word//\"/}"
+            if printf '%s\n' "$plugin_scripts" | grep -qxF -- "${word##*/}"; then
+                printf '%s\n' "$cmd"; break
+            fi
+        done
+    done < <(jq -r '.hooks // {} | ..|.command? // empty' "$settings" 2>/dev/null)
+}
+
+dupes="$(plugin_hook_dupes "$here/../../../../settings.json")"
+if [ -z "$dupes" ]; then
+    ok "settings.json re-declares none of the plugin's hooks (no double-fire)"
 else
-    ok "settings.json declares no hooks (plugin is the only wiring)"
+    bad "settings.json re-declares none of the plugin's hooks" \
+        "double-fire: $(printf '%s' "$dupes" | tr '\n' ';')"
 fi
+
+# The check itself must bite, or the line above is decoration: a settings file
+# that re-wires the plugin's gate three different ways is caught all three times,
+# and lean-ctx's own hooks still pass.
+jq -n '{hooks:{
+    Stop:[{hooks:[{type:"command",command:"\"${CLAUDE_PLUGIN_ROOT}\"/hooks/stop-verify-gate.sh"}]}],
+    PreToolUse:[{matcher:"Bash",hooks:[{type:"command",command:"bash ~/.claude/x/guard-bash.sh"},
+                                     {type:"command",command:"/run/current-system/sw/bin/lean-ctx hook rewrite"}]}],
+    PostToolUse:[{hooks:[{type:"command",command:"~/.claude/harness/plugins/id-workflow/hooks/other.sh"},
+                         {type:"command",command:"lean-ctx hook observe"}]}]}}' \
+    > "$gate_fx/dupe-settings.json"
+expect 3 "$(plugin_hook_dupes "$gate_fx/dupe-settings.json" | wc -l | tr -d ' ')" \
+    "the double-fire check catches plugin hooks and spares lean-ctx's"
 
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"
