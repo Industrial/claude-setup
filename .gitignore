@@ -101,3 +101,7 @@ logs/
 .claude/plugins/installed_plugins.json
 .claude/plugins/known_marketplaces.json
 .claude/plugins/install-counts-cache.json
+
+# Runtime state Claude Code writes into the tree that the blocks above miss (claude-setup #9).
+.claude/session-env/
+.claude/plugins/data/
