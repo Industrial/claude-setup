@@ -344,7 +344,7 @@ bad_types="$(jq -r '..|.type? // empty' "$hooks_json" 2>/dev/null | sort -u | gr
 
 if jq -e . "$hooks_json" >/dev/null 2>&1 \
     && jq -e . "$here/../.claude-plugin/plugin.json" >/dev/null 2>&1 \
-    && jq -e . "$repo/.claude-plugin/marketplace.json" >/dev/null 2>&1 \
+    && jq -e . "$here/../../../.claude-plugin/marketplace.json" >/dev/null 2>&1 \
     && jq -e . "$repo/.claude/settings.json" >/dev/null 2>&1; then
     ok "plugin, marketplace and settings JSON all parse"
 else
