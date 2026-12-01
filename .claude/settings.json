@@ -1,11 +1,10 @@
 {
   "enabledPlugins": {
     "claude-obsidian@claude-obsidian-marketplace": false,
-    "gitkraken-hooks@gitkraken": true,
     "id-workflow@idclear": true,
-    "pyright-lsp@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": false,
-    "typescript-lsp@claude-plugins-official": true
+    "typescript-lsp@claude-plugins-official": false
   },
   "env": {
     "SLASH_COMMAND_TOOL_CHAR_BUDGET": "30000"
@@ -15,12 +14,6 @@
       "source": {
         "repo": "AgriciDaniel/claude-obsidian",
         "source": "github"
-      }
-    },
-    "gitkraken": {
-      "source": {
-        "path": "./.claude/plugins/marketplaces/gitkraken",
-        "source": "directory"
       }
     },
     "idclear": {
