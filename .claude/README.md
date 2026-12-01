@@ -115,6 +115,7 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
 | `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not lint or typecheck | `CLAUDE_SKIP_STOP_GATE=1` |
 | `guard-credential-reads.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a listed credential location; see "Credentials" | none |
+| `lean-ctx-rewrite-gate.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (Bash) | lean-ctx's command rewrite, skipped under the sandbox profile; see "Sandbox profile" | `CLAUDE_SANDBOX_PROFILE` (set by the profile) |
 | `test-hooks.sh` | — | The suite for all of the above: `bash plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
@@ -312,6 +313,76 @@ still sit in lean-ctx's archives (`ctx_expand`).
 To add a location: add a line to `credential-paths.txt`, add the matching `Read(...)` rule to
 `settings.json` (`~/X` → `Read(~/X)`, `/X` → `Read(//X)`, `**/X` → `Read(//**/X)`, a trailing
 `/` → `/**`), and run `test-hooks.sh`.
+## Sandbox profile (opt-in, off by default)
+
+Claude Code's Bash sandbox (bubblewrap + socat, declared by nixos-dotfiles#588) is available as
+a **named profile**, not as the default (claude-setup #6). Start a session under it with:
+
+```
+~/.claude/bin/claude-sandboxed [claude args...]     # from inside a linked git worktree
+```
+
+The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and adds
+[`sandbox/strict.json`](sandbox/strict.json) with `--settings`. The profile sets:
+
+- **Strict mode.** `enabled`, `failIfUnavailable`, and `allowUnsandboxedCommands: false` (no
+  unsandboxed retry, which bypass mode would otherwise grant without a prompt).
+- **Network.** `strictAllowlist`: hosts off the allowlist are refused, not prompted. The
+  allowlist is GitHub, the Nix caches, crates.io and npm.
+- **Credentials.** `credentials.files` denies every literal location of
+  `hooks/credential-paths.txt`, plus `~/.claude/.credentials.json`, inside the sandbox.
+- **Writes.** Beyond the working directory and `$TMPDIR`: `~/.cache/nix`, `~/.lean-ctx` and the
+  devenv state.
+- **Excluded commands.** `git push *`, `gh *` and `bin/with-devenv gh *` run unsandboxed, with
+  the operator's credentials. This is a documented hole until #354's GitHub App tokens.
+- **Unix sockets.** `allowAllUnixSockets: true`. The seccomp filter is installed here, and
+  `nix` needs the daemon socket.
+- **Denied MCP tools.** The lean-ctx tools that run commands (`ctx_shell`, `shell`,
+  `ctx_call`, `ctx_execute`) and mcp-debugger's launch tools: MCP servers run outside the
+  sandbox, so these would be a way around it. Shell goes through native Bash in this profile.
+
+**The lean-ctx rewrite.** `lean-ctx hook rewrite` wraps `git`, `gh` and dozens of other commands
+in `lean-ctx -c '…'`. Under the sandbox that defeats `excludedCommands`: a rewritten `git push`
+runs sandboxed and fails. A settings overlay can add hooks but not remove them. So
+`settings.json` runs the rewrite through `hooks/lean-ctx-rewrite-gate.sh`, which passes commands
+through untouched when `CLAUDE_SANDBOX_PROFILE` is set. Without the variable it is exactly the
+old hook.
+
+**Measured** on drakkar, 2026-12-01 (Claude Code 2.1.330): headless `claude -p` sessions, one
+workload each, plus an interactive bypass session in a pty.
+
+| Workload | Under the profile |
+|---|---|
+| a refused write (`touch ~/x`), headless and interactive | fails at once with `Read-only file system`, **no stall** |
+| `/tmp` write | refused (use `$TMPDIR` or the repo's `.tmp/`) |
+| reading a credential (`~/.ssh/…`) | `No such file or directory` |
+| `curl` to a host off the list | refused by the proxy (403) |
+| `git ls-remote https://github.com/…` | works |
+| `nix eval .#…`, `nix build nixpkgs#hello` | works (needs `~/.cache/nix` writable and Unix sockets) |
+| `bin/with-devenv assay run …` | works |
+| `bin/with-devenv gh api user` (excluded) | works |
+| commit inside a linked worktree | works |
+| `git push` | works only with the rewrite gated (rewritten, it runs sandboxed and ssh fails) |
+| `git worktree add` from a main checkout | **fails**: the main checkout's `.git` stays read-only even when listed in `allowWrite` |
+| `ssh host …` | **fails**: inside the namespace the store-owned `ssh_config.d` has a "bad owner", and `~/.ssh` is denied |
+
+The wave-1 stall (#6, "violations stall instead of failing") did not reproduce on any workload,
+headless or interactive.
+
+**Why it is not the default:**
+
+- `git worktree add` from the main checkout and every `ssh` to a fleet host fail inside the
+  sandbox. Those are the core of the dotfiles workflow. Excluding them (`ssh *`,
+  `git worktree *`) would run them unsandboxed, and `git worktree add` runs hooks.
+- MCP servers and hooks stay unsandboxed by design. lean-ctx's `ctx_shell`, which `CLAUDE.md`
+  makes the shell route, is denied in the profile; making that the default means rewriting the
+  routing rules for every session.
+- `allowAllUnixSockets` reopens the Nix daemon. The operator is a trusted Nix user, so a
+  sandboxed `nix build` can still escape (until nixos-dotfiles#342).
+
+Per-session agent microVMs (nixos-dotfiles#353/#443) are the real boundary. This profile is a
+stopgap for a session whose work fits inside it. Rollback: stop using the wrapper; the default
+is untouched.
 ## Settings
 
 `settings.json` is committed and shared. `settings.local.json` is per-machine and gitignored; keep
