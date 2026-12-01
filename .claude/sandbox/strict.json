@@ -1,0 +1,247 @@
+{
+  "//": [
+    "Opt-in sandbox profile (claude-setup #6). NOT the default: start a session with",
+    ".claude/bin/claude-sandboxed (or claude --settings ~/.claude/sandbox/strict.json with",
+    "CLAUDE_SANDBOX_PROFILE=strict exported). See README, \"Sandbox profile\", for what it covers,",
+    "what it breaks, and why it is not on by default."
+  ],
+  "env": {
+    "CLAUDE_SANDBOX_PROFILE": "strict"
+  },
+  "permissions": {
+    "deny": [
+      "mcp__lean-ctx__ctx_shell",
+      "mcp__lean-ctx__shell",
+      "mcp__lean-ctx__ctx_call",
+      "mcp__lean-ctx__ctx_execute",
+      "mcp__mcp-debugger__start_debugging",
+      "mcp__mcp-debugger__attach_to_process",
+      "mcp__mcp-debugger__restart_debugging",
+      "mcp__mcp-debugger__evaluate_expression"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": [
+      "git push *",
+      "gh *",
+      "bin/with-devenv gh *"
+    ],
+    "filesystem": {
+      "allowWrite": [
+        "~/.cache/nix",
+        "~/.lean-ctx",
+        "~/.local/share/devenv",
+        "~/.cache/devenv"
+      ]
+    },
+    "network": {
+      "allowedDomains": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "cache.nixos.org",
+        "nix-community.cachix.org",
+        "devenv.cachix.org",
+        "crates.io",
+        "static.crates.io",
+        "index.crates.io",
+        "registry.npmjs.org"
+      ],
+      "strictAllowlist": true,
+      "allowAllUnixSockets": true
+    },
+    "credentials": {
+      "files": [
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.gnupg",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/sops",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/age",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.age",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.netrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.git-credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/git/credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.npmrc",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.cargo/credentials",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.cargo/credentials.toml",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.docker/config.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.kube",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.aws",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.azure",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.pulumi/credentials.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.terraform.d/credentials.tfrc.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/cachix",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/ngrok",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.gemini/oauth_creds.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.codex/auth.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.local/share/opencode/auth.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.lean-ctx/keys",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.local/share/keyrings",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.password-store",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.pki",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.mozilla",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.librewolf",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.zen",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/chromium",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/google-chrome",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/BraveSoftware",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/vivaldi",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/epiphany",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.local/share/epiphany",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.local/share/qutebrowser",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.local/share/vwebbrowser",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/Claude",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/Signal",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/discord",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/vesktop",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/legcord",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/Equicord",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.claude/.credentials.json",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.hermes/auth.json",
+          "mode": "deny"
+        }
+      ]
+    }
+  }
+}

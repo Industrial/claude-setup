@@ -504,6 +504,37 @@ else
     bad "settings.json Read(...) deny rules match credential-paths.txt" \
         "$(diff <(printf '%s\n' "$cred_want") <(printf '%s\n' "$cred_have") | grep '^[<>]' | head -n 5 | tr '\n' ' ')"
 fi
+
+echo
+echo "sandbox profile — opt-in, never the default (claude-setup #6)"
+sb_profile="$repo/.claude/sandbox/strict.json"
+sb_settings="$repo/.claude/settings.json"
+if jq -e . "$sb_profile" >/dev/null 2>&1; then ok "sandbox/strict.json parses"; else bad "sandbox/strict.json parses" "malformed or missing"; fi
+expect false "$(jq -r '(.sandbox.enabled // false) | tostring' "$sb_settings")" "the default settings.json does not enable the sandbox"
+expect true  "$(jq -r '.sandbox.enabled == true and .sandbox.failIfUnavailable == true and .sandbox.allowUnsandboxedCommands == false' "$sb_profile")" \
+    "profile: enabled, fail if unavailable, no unsandboxed retry"
+expect true  "$(jq -r '.sandbox.network.strictAllowlist == true' "$sb_profile")" "profile: hosts off the allowlist are denied, not prompted"
+expect strict "$(jq -r '.env.CLAUDE_SANDBOX_PROFILE // empty' "$sb_profile")" "profile: exports CLAUDE_SANDBOX_PROFILE for the rewrite gate"
+for t in mcp__lean-ctx__ctx_shell mcp__lean-ctx__shell mcp__lean-ctx__ctx_call mcp__lean-ctx__ctx_execute mcp__mcp-debugger__start_debugging; do
+    expect true "$(jq -r --arg t "$t" '.permissions.deny | index($t) != null' "$sb_profile")" "profile denies $t (it would run outside the sandbox)"
+done
+# Every literal home or absolute credential location is unreadable inside the sandbox too.
+sb_missing="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/.claude/hooks/credential-paths.txt" \
+    | grep -E '^(~/|/)' | grep -v '[*?]' | sed 's#/$##' \
+    | while IFS= read -r p; do jq -e --arg p "$p" '.sandbox.credentials.files | any(.path == $p and .mode == "deny")' "$sb_profile" >/dev/null || echo "$p"; done)"
+[ -z "$sb_missing" ] && ok "profile: credentials.files denies every literal entry of credential-paths.txt" \
+    || bad "profile: credentials.files denies every literal entry of credential-paths.txt" "missing: $(printf '%s' "$sb_missing" | tr '\n' ' ')"
+
+# The lean-ctx rewrite runs through the gate, which steps aside under the profile.
+gate="$repo/.claude/hooks/lean-ctx-rewrite-gate.sh"
+expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx-rewrite-gate.sh"))] | length' "$sb_settings")" "settings.json runs the lean-ctx rewrite through the gate"
+expect 0 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx hook rewrite"))] | length' "$sb_settings")" "settings.json has no ungated lean-ctx rewrite"
+sb_stub="$gate_fx/lean-ctx-stub"
+printf '#!/usr/bin/env bash\ncat >/dev/null\necho REWRITTEN\n' >"$sb_stub"
+chmod +x "$sb_stub"
+expect REWRITTEN "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | LEAN_CTX_BIN="$sb_stub" env -u CLAUDE_SANDBOX_PROFILE bash "$gate")" "gate: without the profile, the rewrite runs"
+expect "" "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | CLAUDE_SANDBOX_PROFILE=strict LEAN_CTX_BIN="$sb_stub" bash "$gate")" "gate: under the profile, commands pass untouched"
+expect "" "$(echo '{}' | LEAN_CTX_BIN=/nonexistent env -u CLAUDE_SANDBOX_PROFILE bash "$gate")" "gate: no lean-ctx binary, no output (fail open, like a missing hook)"
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

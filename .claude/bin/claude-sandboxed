@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Start Claude Code under the opt-in sandbox profile (claude-setup #6).
+#
+#   claude-sandboxed [claude args...]
+#
+# Start it inside a linked git worktree, not a main checkout: the sandbox refuses writes to a
+# main checkout's .git (so `git worktree add` from there fails), while commits inside a linked
+# worktree work. See README, "Sandbox profile".
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+profile="${here}/sandbox/strict.json"
+[ -f "${profile}" ] || { echo "claude-sandboxed: no profile at ${profile}" >&2; exit 1; }
+
+export CLAUDE_SANDBOX_PROFILE=strict
+exec claude --settings "${profile}" \
+    --append-system-prompt "This session runs under the strict sandbox profile (claude-setup #6). Shell commands go through the native Bash tool, which is sandboxed: writes outside the working directory, network outside the allowlist and reads of credential paths fail. The lean-ctx shell tools (ctx_shell, shell, ctx_call, ctx_execute) and mcp-debugger launches are denied here because they would run outside the sandbox; use Bash. ssh to hosts and git worktree add from a main checkout do not work inside the sandbox; if a task needs them, stop and say so." \
+    "$@"
