@@ -1,19 +1,20 @@
 # lean-ctx — Context Engineering Layer
 <!-- lean-ctx-rules-v10 -->
 
-CRITICAL: ALWAYS use lean-ctx tools instead of native equivalents, for reads
-**and for writes**. This is NOT optional.
+CRITICAL: ALWAYS use lean-ctx tools instead of native equivalents for shell
+commands **and for writes**. This is NOT optional.
+
+**Reads, searches and listings are no longer lean-ctx's.** `ctx_read`,
+`ctx_search`, `ctx_tree` and `ctx_glob` are retired and denied in `settings.json`;
+those operations go through vctx (`rules/vctx.md`, Industrial/nixos-dotfiles#355).
 
 ## Tool Mapping
 
 | MUST USE | NEVER USE | Why |
 |----------|-----------|-----|
-| `ctx_read(path, mode)` | `Read` / `cat` / `head` / `tail` | Cached, 10 read modes, re-reads ~13 tokens |
-| `ctx_search(pattern, path)` | `Grep` / `rg` | Compact, token-efficient results |
 | `ctx_shell(command)` | `Shell` / `bash` / terminal | Pattern compression for git/npm/cargo output |
-| `ctx_tree(path, depth)` | `ls` / `find` | Compact directory maps |
-| `ctx_glob(pattern)` | `Glob` / `find -name` | Compact path lists |
 | **`ctx_patch(...)`** | **`Edit` / `Write` / `StrReplace` / `NotebookEdit`** | **One call, no mandatory re-read, cross-file batches** |
+| `mcp__vctx__read` / `search` / `tree` / `glob` | `ctx_read` / `ctx_search` / `ctx_tree` / `ctx_glob` (denied) | See `rules/vctx.md` |
 
 ## Writes go through ctx_patch
 
@@ -51,7 +52,6 @@ Pick the op by what you know:
 | An exact unique snippet | `replace_unique` | `path`, `old_text`, `new_text` |
 | A whole new file | `create` | `path`, `new_text` |
 | A named function or type | `replace_symbol` | `path`, `name`, `new_text` |
-| Line numbers + hashes from `ctx_read(mode="anchored")` | `replace_lines`, `set_line`, `insert_after`, `delete` | `path`, `line`/`start_line`+`end_line`, `hash`/`start_hash`+`end_hash` |
 | A repeated substring, every occurrence | `replace_all` | `path`, `find`, `replace` |
 | Several edits across several files | `ops: [...]` | one object per edit, applied atomically |
 
@@ -62,40 +62,13 @@ Notes that save a round trip:
   than guessing — widen it and retry.
 - `create` is the `Write` replacement. It is also how a new file is added, so
   there is no reason to reach for `Write` at all.
-- Anchored ops are the precise ones, and the only ones that need a read first:
-  `ctx_read(mode="anchored")` hands back the `line` and `hash` they want.
-  `CONFLICT` means the file moved under you — re-read, do not retry blind.
+- The anchored ops (`replace_lines`, `set_line`, `insert_after`, `delete`) need
+  `ctx_read(mode="anchored")`, which is retired with the rest of `ctx_read`.
+  Use `replace_unique`, `replace_symbol` or `ops` instead.
 - `dry_run: true` shows the patch without applying it. Use it when the edit is
   large or the anchors are stale.
 - Batch with `ops: [...]` rather than firing N single-file patches. One call
   either applies wholly or not at all, which is what you want for a rename.
-
-## ctx_read modes
-
-- `auto` — auto-select optimal mode (recommended default)
-- `full` — cached read (files you edit)
-- `anchored` — line numbers + hashes, for the anchored `ctx_patch` ops
-- `map` — deps + exports (context-only files)
-- `signatures` — API surface only
-- `diff` — changed lines after edits
-- `aggressive` — maximum compression (context only)
-- `entropy` — highlight high-entropy fragments
-- `task` — IB-filtered (task relevant)
-- `reference` — quote-friendly minimal excerpts
-- `lines:N-M` — specific range
-
-## Mode selection
-
-1. About to patch by anchor? → `anchored`
-2. Editing the file wholesale? → `full` first, then `diff` for re-reads
-3. Need API surface only? → `map` or `signatures`
-4. Large file, context only? → `entropy` or `aggressive`
-5. Specific lines? → `lines:N-M`
-6. Unsure? → `auto`
-
-Anti-pattern: NEVER use `full` for files you won't edit — use `map` or
-`signatures`. And never read a file *solely* to satisfy an edit tool's
-precondition; `replace_unique` has no such precondition.
 
 ## Division of labour
 
@@ -104,7 +77,8 @@ lean-ctx moves bytes. It does not understand code.
 - **Understanding code** — which file, who calls it, what a change breaks — is
   roam-code's, and is forced by `rules/roam-code.md`. Orient with
   `roam_context` *before* reading anything.
-- **Reading and editing** those files is lean-ctx's, per this rule.
+- **Reading, searching and listing** those files is vctx's (`rules/vctx.md`).
+- **Editing** them and **running shell commands** is lean-ctx's, per this rule.
 - **Third-party library APIs** are context7's `query-docs`.
 
 ## Proactive (use without being asked)
@@ -115,7 +89,7 @@ lean-ctx moves bytes. It does not understand code.
 Fallback only if a lean-ctx tool is genuinely absent from the tool list — that
 is the MCP server being disconnected, not a reason to prefer native tools.
 
-REMINDER: Reads are `ctx_read`. Searches are `ctx_search`. **Writes are
-`ctx_patch`.** Never native `Edit` or `Write` — outside bypass-permissions mode,
+REMINDER: Reads and searches are vctx's (`mcp__vctx__read`, `mcp__vctx__search`).
+Shell is `ctx_shell`. **Writes are `ctx_patch`.** Never native `Edit` or `Write` — outside bypass-permissions mode,
 where Bash writes are correct; see "The one exception" above.
 <!-- /lean-ctx -->

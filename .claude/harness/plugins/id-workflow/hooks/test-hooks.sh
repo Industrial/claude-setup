@@ -445,6 +445,9 @@ for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
     expect deny "$(cred mcp__lean-ctx__ctx_read "{\"path\":$tj}")"                          "ctx_read $short"
     expect deny "$(cred mcp__lean-ctx__ctx_read "{\"paths\":[\"src/main.rs\",$tj]}")"       "ctx_read paths[] $short"
     expect deny "$(cred mcp__lean-ctx__ctx_search "{\"pattern\":\"token\",\"path\":$tj}")"  "ctx_search $short"
+    expect deny "$(cred mcp__vctx__read "{\"path\":$tj}")"                                  "vctx read $short"
+    expect deny "$(cred mcp__vctx__search "{\"pattern\":\"token\",\"path\":$tj}")"          "vctx search $short"
+    expect deny "$(cred mcp__vctx__tree "{\"path\":$(jq -nc --arg p "${target%/*}" '$p')}")" "vctx tree of $short's dir"
     expect deny "$(cred mcp__lean-ctx__ctx_shell "$(jq -nc --arg c "cat $target" '{command:$c}')")" "ctx_shell $short"
     expect deny "$(cred mcp__lean-ctx__shell "$(jq -nc --arg c "head -1 $target" '{command:$c}')")" "lean-ctx shell $short"
     expect deny "$(cred mcp__lean-ctx__ctx_call "$(jq -nc --arg c "cat $target" '{name:"ctx_execute",arguments:{language:"shell",code:$c}}')")" "ctx_call -> ctx_execute $short"
@@ -485,6 +488,9 @@ expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"nothing/.env"}')"        
 # Ordinary work stays allowed.
 expect allow "$(cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')"                     "ctx_read a source file"
 expect allow "$(cred mcp__lean-ctx__ctx_search '{"pattern":"main","path":"src"}')"          "ctx_search in the repo"
+expect allow "$(cred mcp__vctx__read '{"path":"src/main.rs","mode":"lines:1-5"}')"          "vctx read a source file"
+expect allow "$(cred mcp__vctx__search '{"pattern":"main","path":"src"}')"                  "vctx search in the repo"
+expect allow "$(cred mcp__vctx__glob '{"pattern":"*.rs","path":"src"}')"                    "vctx glob in the repo"
 expect allow "$(cred mcp__lean-ctx__ctx_shell '{"command":"git status && ls -la ~ && du -sh ~"}')" "ctx_shell git status, ls ~"
 expect allow "$(cred Bash '{"command":"curl -fsS https://example.com/a/b | head"}')"        "Bash curl https"
 expect allow "$(cred mcp__fetch__fetch '{"url":"https://example.com/"}')"                    "fetch https"
@@ -496,7 +502,7 @@ expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_pat
 # exactly the list (generated: ~/X -> Read(~/X), /X -> Read(//X), **/X -> Read(//**/X),
 # a trailing / -> /**).
 cred_matcher="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-credential-reads.sh"))) | .matcher' "$repo/.claude/settings.json")"
-for t in Read Grep Glob Bash Monitor WebFetch mcp__lean-ctx__ctx_read mcp__lean-ctx__ctx_shell mcp__lean-ctx__ctx_execute \
+for t in Read Grep Glob Bash Monitor WebFetch mcp__vctx__read mcp__vctx__search mcp__lean-ctx__ctx_read mcp__lean-ctx__ctx_shell mcp__lean-ctx__ctx_execute \
     mcp__roam-code__roam_file_info mcp__git__git_show mcp__fetch__fetch mcp__mcp-debugger__start_debugging; do
     if [ -n "$cred_matcher" ] && printf '%s' "$t" | grep -Eqx "$cred_matcher"; then
         ok "settings.json runs the guard for $t"
@@ -553,6 +559,36 @@ if [ -n "$lc_bin" ]; then
         "lean-ctx: without it, git push is rewritten (the case the profile guards against)"
 else
     ok "lean-ctx not installed here; its rewrite behaviour is checked where it is"
+fi
+
+# ---- vctx take-over (Industrial/nixos-dotfiles#355) ------------------------------
+# vctx serves reads, searches and listings: its four tools are declared, pre-approved and
+# in every id-* agent that had lean-ctx's; lean-ctx's four are denied and in no allow list
+# or agent. The way back is reverting the commit that added this block.
+st="$repo/.claude/settings.json"
+for t in read search tree glob; do
+    if jq -e --arg t "mcp__vctx__$t" '.permissions.allow | index($t)' "$st" >/dev/null; then
+        ok "settings.json pre-approves mcp__vctx__$t"
+    else
+        bad "settings.json pre-approves mcp__vctx__$t" "missing from permissions.allow"
+    fi
+done
+for t in ctx_read ctx_search ctx_tree ctx_glob; do
+    if jq -e --arg t "mcp__lean-ctx__$t" '(.permissions.deny | index($t)) and ((.permissions.allow | index($t)) | not)' "$st" >/dev/null; then
+        ok "settings.json denies retired mcp__lean-ctx__$t"
+    else
+        bad "settings.json denies retired mcp__lean-ctx__$t" "not in deny, or still in allow"
+    fi
+    if grep -l "mcp__lean-ctx__$t" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md >/dev/null 2>&1; then
+        bad "no id-* agent lists retired mcp__lean-ctx__$t" "$(grep -l "mcp__lean-ctx__$t" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md | tr '\n' ' ')"
+    else
+        ok "no id-* agent lists retired mcp__lean-ctx__$t"
+    fi
+done
+if [ "$(jq -r '.mcpServers.vctx | "\(.command) \(.args | join(" "))"' "$repo/.claude/mcp.json")" = "vctx mcp" ]; then
+    ok "mcp.json declares vctx (vctx mcp)"
+else
+    bad "mcp.json declares vctx (vctx mcp)" "$(jq -c '.mcpServers.vctx' "$repo/.claude/mcp.json")"
 fi
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"

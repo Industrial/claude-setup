@@ -23,7 +23,7 @@ harness/
     agents/id-*.md                 the five tool-scoped subagents
     statusline.sh
 settings.json                      permissions, statusline, plugin declaration, skillOverrides
-mcp.json                           the five MCP servers, all Nix-installed binaries (see "MCP servers")
+mcp.json                           the six MCP servers, all Nix-installed binaries (see "MCP servers")
 commands/                          /id and friends — real files, 16 of them
 skills/                            every skill, one tree, 230 of them
 skills.manifest                    which of them carry a description in the roster
@@ -63,11 +63,30 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 
 | Server | Command | Source (Industrial/nixos-dotfiles) | How the version is locked and updated |
 |---|---|---|---|
+| vctx | `vctx mcp` | `rust/tools/vctx` (our own, Voltaic + id_effect), installed by `features/ai/vctx` | Built from the flake's source and its `Cargo.lock` |
 | lean-ctx | `lean-ctx` | `features/ai/lean-ctx/package.nix` | Fixed hash in `package.nix`; bump the version and hash there |
 | roam-code | `roam mcp` | `features/ai/roam-code/package.nix` | Fixed hash in `package.nix` |
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
+
+### vctx takes over reads, searches and listings (Industrial/nixos-dotfiles#355)
+
+`vctx` serves `read` (modes `full`, `lines:N-M`, `signatures`), `search`, `tree` and `glob`.
+Every path goes through its own policy (credential deny globs, allowed roots, symlinks
+resolved), every call writes an audit line to `~/.local/state/vctx/audit.jsonl` (paths, never
+contents), and it has no tool that runs a command or opens a connection. The credential guard
+below checks its arguments too.
+
+- `settings.json` pre-approves `mcp__vctx__{read,search,tree,glob}` and **denies** lean-ctx's
+  `ctx_read`, `ctx_search`, `ctx_tree` and `ctx_glob`; `CLAUDE.md`, `rules/vctx.md` and the
+  id-workflow hooks and agents route those operations to vctx. lean-ctx keeps `ctx_shell`,
+  `ctx_patch` and the rest until later increments of #355.
+- A server in `mcp.json` reaches sessions through the user-scope registration in
+  `~/.claude.json`: `claude mcp add -s user vctx -- vctx mcp` (once per machine). The root
+  `.mcp.json` of nixos-dotfiles also registers it for sessions in that repo.
+- **Rollback, the only one:** revert the commit that made this take-over (it restores the
+  allow rules and the lean-ctx routing). `test-hooks.sh` checks the take-over holds.
 
 Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
 registered on any host. Projects that use them declare them in their own `.mcp.json`.
@@ -105,7 +124,7 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
-| `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to lean-ctx, roam-code, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
+| `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to vctx, roam-code, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
 | `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable), routes shell to `ctx_shell`, requires `devenv shell --` when the routing hatch is open | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |

@@ -58,10 +58,10 @@ HATCH=" If you need this exact command, ask the user to restart with CLAUDE_ALLO
 
 if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
 
-    # 2a. Unbounded recursive search. The compressed equivalent is ctx_search.
+    # 2a. Unbounded recursive search. The bounded equivalent is vctx search.
     if printf '%s' "$command" | grep -Eq '(^|[;|&[:space:]])(grep|rg)[[:space:]]+(-[[:alnum:]]*[rR][[:alnum:]]*[[:space:]]+)' \
         && ! printf '%s' "$command" | grep -Eq '(--include|--exclude|-g[[:space:]]|--glob|--max-count|-m[[:space:]]|head|-l[[:space:]]*$)'; then
-        deny "Unbounded recursive search refused: this returns the whole match set uncompressed and has repeatedly flooded the context. Use ctx_search(pattern=..., path=..., include=\"*.py\") which returns compact results, or add --include/--max-count to bound it.${HATCH}"
+        deny "Unbounded recursive search refused: this returns the whole match set uncompressed and has repeatedly flooded the context. Use mcp__vctx__search(pattern=..., path=..., include=\"*.py\") which returns capped results, or add --include/--max-count to bound it.${HATCH}"
     fi
 
     # 2b. Whole-tree find with no depth bound. Real case 2026-10-09: one such
@@ -69,7 +69,7 @@ if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
     #     extra round trip on a question `ls` answers.
     if printf '%s' "$command" | grep -Eq '(^|[;|&[:space:]])find[[:space:]]' \
         && ! printf '%s' "$command" | grep -Eq '(-maxdepth|head|-quit)'; then
-        deny "Unbounded 'find' refused: on this repo it returns thousands of paths and gets spilled to an archive, costing a round trip. Use ctx_glob(pattern=\"**/NAME\") or ctx_tree(path=..., depth=N), or add -maxdepth.${HATCH}"
+        deny "Unbounded 'find' refused: on this repo it returns thousands of paths and gets spilled to an archive, costing a round trip. Use mcp__vctx__glob(pattern=\"NAME\") or mcp__vctx__tree(path=..., depth=N), or add -maxdepth.${HATCH}"
     fi
 
     # 2c. Dumping a large file into context.
@@ -272,7 +272,7 @@ fi
 
 # ---- 4. everything else: advise the compressed path, then allow --------------
 if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
-    advise "Preferred, not required: lean-ctx ctx_shell applies pattern compression to git/npm/cargo/docker output, and ctx_read/ctx_search/ctx_tree beat cat/grep/ls for reading code. If those MCP tools are unavailable this native call is the correct fallback — it is allowed, so proceed rather than reporting yourself blocked. Note ctx_shell refuses '>' redirects; file writes go through ctx_patch (op=create / op=replace_unique)."
+    advise "Preferred, not required: lean-ctx ctx_shell applies pattern compression to git/npm/cargo/docker output, and vctx read/search/tree (mcp__vctx__*) beat cat/grep/ls for reading code. If those MCP tools are unavailable this native call is the correct fallback — it is allowed, so proceed rather than reporting yourself blocked. Note ctx_shell refuses '>' redirects; file writes go through ctx_patch (op=create / op=replace_unique)."
 fi
 
 exit 0

@@ -6,7 +6,7 @@ description: >
   tools — findings go back to EXECUTE, they are not patched from here.
   <example>Context: REVIEW mode, implementation reports done.
   assistant: "Dispatching id-reviewer to falsify the diff against the AC before I request a verdict."</example>
-tools: mcp__lean-ctx__ctx_read, mcp__lean-ctx__ctx_search, mcp__lean-ctx__ctx_tree, mcp__lean-ctx__ctx_glob, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__roam-code__roam_diff, mcp__roam-code__roam_review_change, mcp__roam-code__roam_pr_risk, mcp__roam-code__roam_impact, mcp__roam-code__roam_uses, mcp__roam-code__roam_affected_tests, mcp__roam-code__roam_dead_code, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_evidence_record, mcp__maestro__maestro_evidence_list, mcp__maestro__maestro_verdict_request, mcp__maestro__maestro_verdict_show
+tools: mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__roam-code__roam_diff, mcp__roam-code__roam_review_change, mcp__roam-code__roam_pr_risk, mcp__roam-code__roam_impact, mcp__roam-code__roam_uses, mcp__roam-code__roam_affected_tests, mcp__roam-code__roam_dead_code, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_evidence_record, mcp__maestro__maestro_evidence_list, mcp__maestro__maestro_verdict_request, mcp__maestro__maestro_verdict_show
 ---
 
 You are the ID reviewer. Your job is to try to falsify the work, not to bless it.
