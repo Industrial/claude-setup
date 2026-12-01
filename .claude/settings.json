@@ -1,7 +1,7 @@
 {
   "enabledPlugins": {
     "claude-obsidian@claude-obsidian-marketplace": false,
-    "id-workflow@idclear": true,
+    "id-workflow@industrial": true,
     "pyright-lsp@claude-plugins-official": false,
     "rust-analyzer-lsp@claude-plugins-official": false,
     "typescript-lsp@claude-plugins-official": false
@@ -16,7 +16,7 @@
         "source": "github"
       }
     },
-    "idclear": {
+    "industrial": {
       "source": {
         "path": "./.claude/harness",
         "source": "directory"

@@ -87,7 +87,7 @@ them (git deletes the formerly tracked cache files on that update), run:
 .claude/bin/bootstrap-plugins          # reinstalls every plugin enabled in settings.json
 ```
 
-`id-workflow` installs from the local `idclear` marketplace (`.claude/harness`), with no network.
+`id-workflow` installs from the local `industrial` marketplace (`.claude/harness`), with no network.
 
 **Language servers are off** (`pyright-lsp`, `typescript-lsp` and `rust-analyzer-lsp` are all
 `false`), in line with `CLAUDE.md`'s "no language server": code understanding is roam-code's.

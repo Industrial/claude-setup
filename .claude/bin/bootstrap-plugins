@@ -6,7 +6,7 @@
 # state. Run this after a fresh clone, and right after moving an existing checkout past the
 # commit that untracked them (git deletes the formerly tracked cache files on that update).
 #
-# id-workflow comes from the local `idclear` marketplace (./.claude/harness), so it needs no
+# id-workflow comes from the local `industrial` marketplace (./.claude/harness), so it needs no
 # network. claude-plugins-official is Claude Code's built-in marketplace.
 #
 # Usage: bootstrap-plugins [path/to/settings.json]   (default: ~/.claude/settings.json)
