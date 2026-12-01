@@ -17,12 +17,14 @@ export CLAUDE_PROJECT_DIR="$repo"
 
 state="$repo/.tmp/id/state.json"
 backup=""
+gate_fx=""
 if [ -f "$state" ]; then
     backup="$(mktemp)"
     cp "$state" "$backup"
 fi
 
 restore() {
+    [ -n "$gate_fx" ] && rm -rf "$gate_fx"
     if [ -n "$backup" ]; then
         mkdir -p "$(dirname "$state")"
         cp "$backup" "$state"
@@ -208,18 +210,45 @@ echo "stop-verify-gate.sh — turn-end verification"
 
 gate="$here/stop-verify-gate.sh"
 
+# The gate runs the host repo's own `bun run oxlint` / `bun run typecheck`, skips
+# any tier whose script the repo does not define, and skips everything when bun
+# is absent. Run against this repo (no package.json, often no bun) the blocking
+# cases saw exit 0, and the probe's directory (libs/base/, from the monorepo the
+# suite was copied out of) did not exist. So drive the gate against a throwaway
+# fixture repo: a package.json whose `oxlint` script is a tiny lint, and a stub
+# `bun` that runs package.json scripts. That tests the hook's own logic (tier
+# selection, fingerprint, cache, loop guards, mode skip) the same everywhere,
+# CI included.
+gate_fx="$(mktemp -d)"
+gate_repo="$gate_fx/repo"
+mkdir -p "$gate_repo/src" "$gate_fx/bin"
+git -C "$gate_repo" init -q
+printf '.tmp/\n' > "$gate_repo/.gitignore"
+printf '{"scripts":{"oxlint":"sh lint.sh"}}\n' > "$gate_repo/package.json"
+# The "lint": reassigning the const is the error the failing probe introduces.
+printf '#!/bin/sh\n! grep -n "^a = " src/*.ts\n' > "$gate_repo/lint.sh"
+cat > "$gate_fx/bin/bun" <<'STUB'
+#!/usr/bin/env bash
+# Stub bun: `bun run <script>` runs package.json's script, as bun does.
+[ "${1:-}" = run ] || exit 1
+cmd="$(jq -r --arg s "${2:-}" '.scripts[$s] // empty' package.json)"
+[ -n "$cmd" ] || { echo "error: Script not found \"${2:-}\"" >&2; exit 1; }
+exec sh -c "$cmd"
+STUB
+chmod +x "$gate_fx/bin/bun"
+
 # Exit code is the whole contract here: 0 ends the turn, 2 blocks it.
 gate_exit() {   # gate_exit <stdin-json> [env assignments...]
     local payload="$1"; shift
-    printf '%s' "$payload" | env "$@" bash "$gate" >/dev/null 2>&1
+    printf '%s' "$payload" \
+        | env CLAUDE_PROJECT_DIR="$gate_repo" PATH="$gate_fx/bin:$PATH" \
+        CLAUDE_STOP_GATE=lint,types CLAUDE_SKIP_STOP_GATE=0 "$@" bash "$gate" >/dev/null 2>&1
     echo $?
 }
+gate_mode() { CLAUDE_PROJECT_DIR="$gate_repo" bash "$here/id-state.sh" set "$1" >/dev/null 2>&1; }
 
-gate_probe="$repo/libs/base/__test_stop_gate.ts"
-rm -rf "$repo/.tmp/stop-gate"
+gate_probe="$gate_repo/src/__test_stop_gate.ts"
 
-# The suite runs on whatever tree the developer has. Force the two states we
-# care about with a probe file rather than depending on the tree being clean.
 printf 'const a = 1\na = 2\nexport default a\n' > "$gate_probe"
 expect 2 "$(gate_exit '{}')" "blocks the turn when changed code fails lint"
 
@@ -227,22 +256,23 @@ expect 0 "$(gate_exit '{}' CLAUDE_SKIP_STOP_GATE=1)" "CLAUDE_SKIP_STOP_GATE=1 re
 expect 0 "$(gate_exit '{"stop_hook_active":true}')" "stop_hook_active short-circuits (no block-on-block loop)"
 
 for mode in ORIENT RESEARCH PLAN REVIEW; do
-    bash "$here/id-state.sh" set "$mode" >/dev/null 2>&1
+    gate_mode "$mode"
     expect 0 "$(gate_exit '{}')" "$mode skips the gate (recon modes write no code)"
 done
 
-bash "$here/id-state.sh" set EXECUTE >/dev/null 2>&1
+gate_mode EXECUTE
 expect 2 "$(gate_exit '{}')" "EXECUTE gates normally"
 
 # Three blocks on an unchanged tree hands control back rather than spinning.
-gate_exit '{}' >/dev/null; gate_exit '{}' >/dev/null
+# Two blocks so far (lint, then EXECUTE); the third is the last one allowed.
+expect 2 "$(gate_exit '{}')" "blocks a third time on an unchanged tree"
 expect 0 "$(gate_exit '{}')" "gives up after 3 blocks on an unchanged tree"
 
-rm -rf "$repo/.tmp/stop-gate"
+rm -rf "$gate_repo/.tmp/stop-gate"
 printf 'const a = 1\nexport default a\n' > "$gate_probe"
 expect 0 "$(gate_exit '{}')" "releases the turn once the code passes"
 
-if [ "$(cat "$repo/.tmp/stop-gate/last-pass" 2>/dev/null | wc -c)" -gt 0 ]; then
+if [ "$(cat "$gate_repo/.tmp/stop-gate/last-pass" 2>/dev/null | wc -c)" -gt 0 ]; then
     ok "records the verified tree so an unchanged turn re-runs nothing"
 else
     bad "records the verified tree" "no pass fingerprint written"
@@ -258,7 +288,7 @@ else
 fi
 
 rm -f "$gate_probe"
-rm -rf "$repo/.tmp/stop-gate"
+rm -rf "$gate_repo/.tmp/stop-gate"
 expect 0 "$(gate_exit '{}')" "no changed source files is a no-op"
 
 # Roster invariants are not tested here. There is no sync script any more: every
@@ -314,7 +344,7 @@ bad_types="$(jq -r '..|.type? // empty' "$hooks_json" 2>/dev/null | sort -u | gr
 
 if jq -e . "$hooks_json" >/dev/null 2>&1 \
     && jq -e . "$here/../.claude-plugin/plugin.json" >/dev/null 2>&1 \
-    && jq -e . "$repo/.claude-plugin/marketplace.json" >/dev/null 2>&1 \
+    && jq -e . "$here/../../../.claude-plugin/marketplace.json" >/dev/null 2>&1 \
     && jq -e . "$repo/.claude/settings.json" >/dev/null 2>&1; then
     ok "plugin, marketplace and settings JSON all parse"
 else
@@ -322,11 +352,52 @@ else
 fi
 
 # settings.json must not re-declare the hooks the plugin owns, or both fire.
-if jq -e '.hooks' "$repo/.claude/settings.json" >/dev/null 2>&1; then
-    bad "settings.json declares no hooks" "hooks live in the plugin; duplicates double-fire"
+# It may declare hooks of its own: lean-ctx's (`lean-ctx hook observe|rewrite|
+# redirect|read-dedup`) are wired there on purpose and are not the plugin's. So
+# the rule is not "no hooks", it is "none of the plugin's": no settings hook may
+# repeat a hooks.json command, point into the plugin (CLAUDE_PLUGIN_ROOT, the
+# id-workflow hooks dir), or run one of the plugin's hook scripts by any path.
+plugin_hook_dupes() {   # plugin_hook_dupes <settings.json> -> offending commands
+    local settings="$1" cmd word plugin_cmds plugin_scripts
+    plugin_cmds="$(jq -r '..|.command? // empty' "$hooks_json" 2>/dev/null)"
+    plugin_scripts="$(printf '%s\n' "$plugin_cmds" | sed 's/.*\///')"
+    while IFS= read -r cmd; do
+        [ -n "$cmd" ] || continue
+        if printf '%s\n' "$plugin_cmds" | grep -qxF -- "$cmd"; then
+            printf '%s\n' "$cmd"; continue
+        fi
+        case "$cmd" in
+            *CLAUDE_PLUGIN_ROOT*|*id-workflow/hooks/*|*"$here"/*) printf '%s\n' "$cmd"; continue ;;
+        esac
+        for word in $cmd; do
+            word="${word//\"/}"
+            if printf '%s\n' "$plugin_scripts" | grep -qxF -- "${word##*/}"; then
+                printf '%s\n' "$cmd"; break
+            fi
+        done
+    done < <(jq -r '.hooks // {} | ..|.command? // empty' "$settings" 2>/dev/null)
+}
+
+dupes="$(plugin_hook_dupes "$here/../../../../settings.json")"
+if [ -z "$dupes" ]; then
+    ok "settings.json re-declares none of the plugin's hooks (no double-fire)"
 else
-    ok "settings.json declares no hooks (plugin is the only wiring)"
+    bad "settings.json re-declares none of the plugin's hooks" \
+        "double-fire: $(printf '%s' "$dupes" | tr '\n' ';')"
 fi
+
+# The check itself must bite, or the line above is decoration: a settings file
+# that re-wires the plugin's gate three different ways is caught all three times,
+# and lean-ctx's own hooks still pass.
+jq -n '{hooks:{
+    Stop:[{hooks:[{type:"command",command:"\"${CLAUDE_PLUGIN_ROOT}\"/hooks/stop-verify-gate.sh"}]}],
+    PreToolUse:[{matcher:"Bash",hooks:[{type:"command",command:"bash ~/.claude/x/guard-bash.sh"},
+                                     {type:"command",command:"/run/current-system/sw/bin/lean-ctx hook rewrite"}]}],
+    PostToolUse:[{hooks:[{type:"command",command:"~/.claude/harness/plugins/id-workflow/hooks/other.sh"},
+                         {type:"command",command:"lean-ctx hook observe"}]}]}}' \
+    > "$gate_fx/dupe-settings.json"
+expect 3 "$(plugin_hook_dupes "$gate_fx/dupe-settings.json" | wc -l | tr -d ' ')" \
+    "the double-fire check catches plugin hooks and spares lean-ctx's"
 
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"
