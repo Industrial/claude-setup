@@ -1,0 +1,26 @@
+# The id-workflow plugin's hook suite (claude-setup #8). It ran only by hand, and rotted to
+# "failed 5" before anyone noticed; running it on every PR keeps it honest.
+#
+# The suite needs only bash, git and jq (all on the runner image). It is hermetic: the
+# stop-gate tests drive a throwaway fixture repo with a stub bun, and hooks whose tools are
+# absent (treefmt, lean-ctx) fail open, which is what the suite asserts.
+name: hook-tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  id-workflow-hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Tool versions
+        run: |
+          bash --version | head -n 1
+          git --version
+          jq --version
+      - name: test-hooks.sh
+        run: bash .claude/harness/plugins/id-workflow/hooks/test-hooks.sh
