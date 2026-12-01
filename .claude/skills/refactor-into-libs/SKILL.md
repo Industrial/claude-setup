@@ -48,9 +48,9 @@ already has 25+ `libs/*` packages (`authentication`, `base`, `blob-storage`,
 
 1. `ctx_search` / `roam_search_symbol` for the domain concept across
    `libs/*` — does an existing package already own this concern (schema
-   types → `@idclear/schemas`, Effect infra → the `effect-*` family,
-   MikroORM entities → `@idclear/models`, generic non-Effect helpers →
-   `@idclear/common` or `@idclear/base`)?
+   types → `@acme/schemas`, Effect infra → the `effect-*` family,
+   MikroORM entities → `@acme/models`, generic non-Effect helpers →
+   `@acme/common` or `@acme/base`)?
 2. Extend the existing lib when the code is a natural addition to its
    existing domain and doesn't need a different dependency graph (e.g. a
    pure-TS lib gaining a React-only helper is a smell — that belongs in a
@@ -85,7 +85,7 @@ real example):
 
 ```jsonc
 {
-  "name": "@idclear/<name>",
+  "name": "@acme/<name>",
   "version": "0.1.0",
   "type": "module",
   "main": "src/index.ts",
@@ -98,10 +98,10 @@ real example):
   // for its side effect (libs/ui's exception). Never omit this field.
   "sideEffects": false,
   "dependencies": {
-    // "@idclear/<other-lib>": "workspace:*" for any internal lib this one calls
+    // "@acme/<other-lib>": "workspace:*" for any internal lib this one calls
   },
   "devDependencies": {
-    "@idclear/base": "workspace:*",
+    "@acme/base": "workspace:*",
     "@typescript/native-preview": "^7.0.0-dev.20260128.1"
   },
   "scripts": {
@@ -115,7 +115,7 @@ real example):
 
 Before writing `"sideEffects": false`, verify the lib really is pure: no
 bare `import 'x'` in `src/`, no top-level mutation of globals/registries.
-`@idclear/db`, `@idclear/models`, and `@pkg/blob-storage` are the deliberate
+`@acme/db`, `@acme/models`, and `@pkg/blob-storage` are the deliberate
 exceptions (MikroORM entity metadata registration) — do not copy their
 omission unless your lib has the same constraint.
 
@@ -163,7 +163,7 @@ absent from the build graph — no error until someone runs a full build.
    lib's `src/`), preserving history.
 2. Fix internal imports: relative imports within the moved code stay
    relative; imports of things that stayed behind in the app become
-   `@idclear/<name>` package imports.
+   `@acme/<name>` package imports.
 3. Keep Effect imports deep (`import * as Effect from 'effect/Effect'`,
    never the bare `effect` barrel) — this is enforced by biome
    `style/noRestrictedImports` and runs in `bun run typecheck`.
@@ -173,18 +173,18 @@ absent from the build graph — no error until someone runs a full build.
    field meaningful — see AGENTS.md).
 5. Move the corresponding `*.test.ts` files alongside their source files
    (not into a separate `__tests__` tree) and confirm they still import
-   test helpers from `@idclear/base/testing`, not `bun:test` directly
+   test helpers from `@acme/base/testing`, not `bun:test` directly
    (`TESTING.md`).
 
 ## Step 3 — Wire consumers
 
 For every app or lib that used the old location:
 
-1. Add `"@idclear/<name>": "workspace:*"` to its `package.json`
+1. Add `"@acme/<name>": "workspace:*"` to its `package.json`
    `dependencies` (bun workspaces resolve this via symlink on install — no
    path aliases needed, there's no `tsconfig` `paths` map in this repo).
 2. Update import specifiers from the old relative/local path to
-   `@idclear/<name>`.
+   `@acme/<name>`.
 3. If the moved code is used inside `apps/test-nextjs`'s client bundle and
    is not on that route's first paint, consider whether it should go
    through a `next/dynamic` wrapper per the "Code splitting" section of
@@ -208,7 +208,7 @@ bun run ci:pre-push                  # full gate, affected vs remote
 
 A missing root `tsconfig.json` reference (Step 1) surfaces here as
 `tsgo -b` either silently skipping the new package or failing to resolve
-`@idclear/<name>` imports from consumers — if typecheck fails only on the
+`@acme/<name>` imports from consumers — if typecheck fails only on the
 new import and the package itself compiles standalone, check that first.
 
 ## Failure modes
@@ -218,7 +218,7 @@ new import and the package itself compiles standalone, check that first.
 | Bundler pulls in the whole new lib for one import | Missing/wrong `sideEffects` field | Add `"sideEffects": false` (or the CSS array form) to the new lib's `package.json` |
 | `tsgo -b --noEmit` doesn't see the new package, or consumer imports fail to resolve | New lib missing from root `tsconfig.json` `references` | Add `{ "path": "libs/<name>" }` |
 | `moon run :coverage` fails only on the new lib | `bunfig.toml` copied incompletely (missing plural keys / explicit zeroes) | Copy `bunfig.toml` from a sibling lib verbatim, don't hand-write it |
-| Consumer can't resolve `@idclear/<name>` | Forgot `"@idclear/<name>": "workspace:*"` in the consumer's `package.json`, or didn't re-run `bun install` | Add the dependency, `bun install` |
+| Consumer can't resolve `@acme/<name>` | Forgot `"@acme/<name>": "workspace:*"` in the consumer's `package.json`, or didn't re-run `bun install` | Add the dependency, `bun install` |
 | `effect` barrel import lint error after the move | Moved code imported `{ Effect } from 'effect'` | Switch to `import * as Effect from 'effect/Effect'` |
 
 ## See also

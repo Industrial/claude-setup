@@ -55,7 +55,7 @@ MikroORM.init({
 })
 ```
 
-IdClear uses a **separate** `mikro_orm_migrations` table from Drizzle's `__drizzle_migrations` during dual-ORM Phase 1.
+When MikroORM runs beside another ORM during a migration (Drizzle, say), give it a **separate** table (`mikro_orm_migrations`) from the other's (`__drizzle_migrations`) so neither touches the other's history.
 
 ---
 
@@ -70,7 +70,7 @@ npx mikro-orm migration:pending  # not yet run
 npx mikro-orm migration:check    # schema up to date?
 ```
 
-### IdClear scripts (`apps/test-nextjs`)
+### Wrapping them as package scripts (example: `apps/web`)
 
 | Script | Purpose |
 |--------|---------|

@@ -1,7 +1,7 @@
 # Session detail: multi-repo MCP binding (2026-08-24)
 
 Session launched in /home/tom/.dotfiles, then user switched work to
-/data/Code/idclear/monorepo (own Maestro harness, branch
+a second repository, `/data/Code/<org>/monorepo` (own Maestro harness, branch
 bugfix/ob-rus-address-residency-permit).
 
 ## What happened

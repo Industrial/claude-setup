@@ -15,7 +15,7 @@ User: "Make sure again all our projects/systems use the latest version."
 | ~/.dotfiles/devenv.lock | devenv input | d02232a (v0.2.0) | ec53f59 (v0.2.1) |
 | test-loco-webapp/.cursor/nix/features/program-assay.nix | version + SRI | 0.2.0 / qOHMVV… | 0.2.1 / zaejB1zfDQ214UJizIq9ds33BLpD7SrwL+USZaR9LvY= |
 | solana-yield-optimizer/.cursor/nix/features/program-assay.nix | version + SRI | same drift | same fix |
-| idclear/monorepo/.cursor/nix/features/program-assay.nix | version + SRI | same drift | same fix |
+| <work monorepo>/.cursor/nix/features/program-assay.nix | version + SRI | same drift | same fix |
 | assay repo templates (.cursor/nix + contrib/cursor-setup) | version only (wrapper-style) | already 0.2.1 (committed e9ede5b during release) | — |
 | ~/.dotfiles/bin/ci/assay | reads rev from devenv.lock at runtime | auto-follows | — |
 
@@ -35,7 +35,7 @@ User: "Make sure again all our projects/systems use the latest version."
 |---|---|
 | ~/.dotfiles full tree (`assay run .`) | 598/598 passed |
 | test-loco-webapp .cursor/nix | 117/117 passed |
-| idclear/monorepo .cursor/nix | 138/138 passed |
+| work monorepo .cursor/nix | 138/138 passed |
 | solana-yield-optimizer .cursor/nix | 135/136 (pre-existing stale `featureCount` expectation of 22; identical on v0.1.0/v0.2.0 — not a regression) |
 
 ## Notes

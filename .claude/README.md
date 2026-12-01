@@ -130,7 +130,7 @@ Hooks are snapshotted at session start. After editing one, restart Claude Code (
 is currently loaded).
 
 One thing that did not survive the move to a system-wide install cleanly: `stop-verify-gate.sh`
-runs `bun run oxlint` and `bun run typecheck`, which exist in the idclear monorepo and nowhere
+runs `bun run oxlint` and `bun run typecheck`, which exist only in a bun workspace that defines them, and nowhere
 else. In a Rust or Nix repository it finds no such scripts. It degrades quietly rather than
 blocking, but the gate is doing nothing there — making it stack-aware is outstanding work.
 

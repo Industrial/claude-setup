@@ -64,7 +64,7 @@ Scan the full thread (user messages, assistant reasoning, tool output, errors fi
 | Unit | Example |
 |------|---------|
 | **Domain** | Logto org roles, Temporal child workflows, Drizzle migrations |
-| **Repo-specific convention** | `devenv shell --`, `@idclear/effect-react` layer split |
+| **Repo-specific convention** | `devenv shell --`, `@acme/effect-react` layer split |
 | **Workflow** | How to debug e2e serial failures, how to claim Maestro tasks |
 | **Decision / ADR** | Why mutations go through API routes, not server actions |
 | **Pitfall** | Mistake made and corrected in-thread |
@@ -99,7 +99,7 @@ Classify each surviving unit:
 
 - Place under an existing group when the skill is a specialization (`logto/`, `temporal/`, `react/`, `docker/`, `design/`, `playwright/`, `nextjs/`, `thinking/`, `linux/`)
 - Keep repo-wide cross-cutting skills at `.claude/skills/<skill-name>/` only when no group fits (e.g. `effect.ts-fundamentals`, `git-pushing`)
-- Name skills: lowercase, hyphens, max 64 chars, specific not generic (`idclear-logto-monorepo` not `auth-helper`)
+- Name skills: lowercase, hyphens, max 64 chars, specific not generic (`logto-nextjs-app-router` not `auth-helper`)
 - Prefer **one skill per coherent workflow or subsystem**, not one skill per message
 
 Output a **Skill Plan** (required before writing files):

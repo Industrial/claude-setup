@@ -26,7 +26,7 @@ at their last-edited values unless edited:
 |------|-----------|-------|
 | ~/.dotfiles flake.lock | flake input rev | assay node moved once, scoped |
 | ~/.dotfiles devenv.lock | devenv input rev | scoped via `devenv update assay` after unscoped incident |
-| test-loco-webapp / solana-yield-optimizer / idclear monorepo `.cursor/nix/features/program-assay.nix` | version + SRI pin | bumped to 0.2.0 pins (uncommitted per user instruction) |
+| test-loco-webapp / solana-yield-optimizer / work monorepo `.cursor/nix/features/program-assay.nix` | version + SRI pin | bumped to 0.2.0 pins (uncommitted per user instruction) |
 | assay repo `.cursor/nix/` + `contrib/cursor-setup/program-assay.nix` | wrapper-style templates (releaseHash = null) | default pin aligned to 0.2.1 in housekeeping commit |
 
 ## Verification-script lessons (v0.2.1 run)

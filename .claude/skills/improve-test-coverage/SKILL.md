@@ -9,7 +9,7 @@ description: >
   targeting the largest absolute uncovered-LOC gaps with high-signal pure
   functions first. Use when the user asks to "improve test coverage",
   "increase coverage", "add tests for X", "cover the gaps", or hands you an
-  lcov report and asks to push the number up. Pairs with `@idclear/base/testing`
+  lcov report and asks to push the number up. Pairs with `@acme/base/testing`
   (do not import from `bun:test` in product tests — see TESTING.md). Do not
   use for e2e/integration test expansion (different harness) or for fixing
   failing tests.
@@ -44,12 +44,12 @@ them locally before declaring done.
 
 - `hermes-tool-routing-hooks` — confirms which file/web tools route through MCP.
 - `TESTING.md` at repo root — the canonical rules. Especially:
-  - Import `describe`/`it`/`expect`/hooks from `@idclear/base/testing`, not
+  - Import `describe`/`it`/`expect`/hooks from `@acme/base/testing`, not
     `bun:test`.
   - `it` bodies must return `Effect`; wrap synchronous asserts in
     `Effect.sync(() => { ... })`.
   - `assertEffect` / `assertEffectFails` for Effect-returning code.
-  - Use `checkCoverage` from `@idclear/base/testing` if enforcing a threshold.
+  - Use `checkCoverage` from `@acme/base/testing` if enforcing a threshold.
 - The app's existing test in the same folder — mirror its style for imports,
   fixture shape, and `it` naming.
 
@@ -66,7 +66,7 @@ them locally before declaring done.
    `??`, `||`, `?.`, or `JSON.stringify`, the empty-string / null / undefined
    corner cases are *not* what your gut says they are — read the code, write
    the assertion that matches, then run it.
-4. **`it.each` is NOT available in `@idclear/base/testing`.** The wrapper
+4. **`it.each` is NOT available in `@acme/base/testing`.** The wrapper
    only preserves the basic `it(name, fn)` shape — `.each()` is dropped.
    Parameterize tests with explicit `for (const ... of ...) { it(...) }`
    loops inside a `describe`.
@@ -79,9 +79,9 @@ them locally before declaring done.
    follows the source (`foo.ts` → `foo.test.ts`). When a single uncovered
    branch forces a `mockModule`-style test, but the existing `foo.test.ts`
    uses `bun:test` `it` (returning Promises) which is incompatible with
-   importing `it` from `@idclear/base/testing` (Effect wrapper), put the
+   importing `it` from `@acme/base/testing` (Effect wrapper), put the
    mock-driven test in a *separate* file (`foo.<scenario>.test.ts`) that
-   uses `@idclear/base/testing` end-to-end. See "Mocking a transitive
+   uses `@acme/base/testing` end-to-end. See "Mocking a transitive
    dependency" below.
 7. **Recognize the `Schema.TaggedError` 66.67% quirk.** Files shaped like
    ```ts
@@ -145,7 +145,7 @@ them locally before declaring done.
      /**
       * Tests for <source> — <one-line description of what it covers>.
       */
-     import { describe, expect, it } from '@idclear/base/testing'
+     import { describe, expect, it } from '@acme/base/testing'
      import { Effect } from 'effect'
      // ... source-path imports
 
@@ -176,7 +176,7 @@ them locally before declaring done.
      cd apps/<app> && devenv shell -- bun scripts/run-unit-tests.ts --coverage
    - Confirm no regression (full suite still passes — usually 6,000+ tests).
    - Re-parse lcov and verify the targeted files jumped to ~100% (the
-     `@idclear/base/testing` coverage tooling rounds 98.5%+ to 100%).
+     `@acme/base/testing` coverage tooling rounds 98.5%+ to 100%).
 
 8. Commit on the agreed branch
    - Use a feat/chore branch off the agreed base (often `origin/staging`).
@@ -234,7 +234,7 @@ expect(isSourceOfFundsIndividualParentProfilePath(
 // RIGHT: cross-reference the constants in the source before asserting.
 ```
 
-### Pitfall: `it.each` from `@idclear/base/testing`
+### Pitfall: `it.each` from `@acme/base/testing`
 
 ```ts
 // WRONG: it.each does not exist on the wrapped `it`.
@@ -250,14 +250,14 @@ for (const v of ALL_VARIANTS) {
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `Cannot find module '@idclear/base/env' from 'test-env.setup.ts'` | `bun install` not run in worktree | `devenv shell -- bun install --frozen-lockfile` |
+| `Cannot find module '@acme/base/env' from 'test-env.setup.ts'` | `bun install` not run in worktree | `devenv shell -- bun install --frozen-lockfile` |
 | `devenv shell` fails with `path '/.../nix/devenv-modules' does not exist` | worktree branched from a commit that predates the vendored devenv modules | rebase the worktree branch onto current `origin/staging` (the modules are tracked in-repo under `nix/devenv-modules/`) |
 | `it.each is not a function` | tried to use Jest-style parameterization | rewrite as `for (const x of ...) { it(...) }` |
-| Lean-ctx `ctx_read`/`ctx_search` says "path escapes project root" | MCP is project-bound to `/data/Code/idclear/monorepo`; worktrees (`/data/Code/idclear/monorepo-<name>`) and any sibling checkout are outside the root | read with `terminal cat <path>` or `execute_code` + `pathlib`; search with `terminal grep`/`rg`. To *edit*, native `patch`/`write_file` are also blocked by the routing hook — only `execute_code` Python `Path.write_text` works on these paths. Add the worktree dir to lean-ctx's `~/.config/lean-ctx/config.toml` `extra_roots` if you'll be back here often. |
+| Lean-ctx `ctx_read`/`ctx_search` says "path escapes project root" | MCP is project-bound to the main checkout (`/path/to/repo`); worktrees (`/path/to/repo-<name>`) and any sibling checkout are outside the root | read with `terminal cat <path>` or `execute_code` + `pathlib`; search with `terminal grep`/`rg`. To *edit*, native `patch`/`write_file` are also blocked by the routing hook — only `execute_code` Python `Path.write_text` works on these paths. Add the worktree dir to lean-ctx's `~/.config/lean-ctx/config.toml` `extra_roots` if you'll be back here often. |
 | New tests pass in isolation but full coverage still shows the file at <100% | fixture keys don't match what the source's `switch`/`if` actually matches on | read the source's exact-match strings (often bare enum ids like `'identity-proof'`) and align your fixture dataStructure keys to them; do not append path suffixes (e.g. `'identity-proof.someField'`) that push cases into the default branch |
 | A source file shows 1 uncovered line in a `value == null` / `typeof x !== 'object'` early-return | the existing tests pass valid objects / strings; primitives and `null` are not exercised | add an `it(...)` with `null`, `undefined`, and a primitive (`42`, `true`); these short-circuit the inner branch without breaking existing assertions |
 | All tests fail with module resolution errors | `node_modules` empty after `worktree add` | `devenv shell -- bun install --frozen-lockfile` |
-| Coverage tool reports 99.7% instead of 100% | a defensive guard branch is unreachable from the public API | acceptable; `@idclear/base/testing` coverage rounds ≥98.5% to 100% per the convention in `mapFinancialRecords.test.ts` header notes |
+| Coverage tool reports 99.7% instead of 100% | a defensive guard branch is unreachable from the public API | acceptable; `@acme/base/testing` coverage rounds ≥98.5% to 100% per the convention in `mapFinancialRecords.test.ts` header notes |
 | User pushes back saying "just give me a clear guide" / "why six edits" | session-specific numbers or counts baked into the skill | strip the numbers; describe the workflow generically |
 
 ## Verification restraint
@@ -269,7 +269,7 @@ ceremonial verifiers. The verification-restraint rule in
 
 ## See also
 
-- `TESTING.md` — repo-root testing standards, including `@idclear/base/testing`
+- `TESTING.md` — repo-root testing standards, including `@acme/base/testing`
   rules and Effect-first test bodies.
 - `hermes-tool-routing-hooks` — which file/web tools route through MCP vs
   terminal; verification restraint.

@@ -120,7 +120,7 @@ After fixing issues, verify:
 - `references/solana-yield-optimizer-dotenv-fix.md` - Detailed walkthrough of fixing dotenv integration error in solana-yield-optimizer repository
 - `references/fish-rehash.md` - Details on fixing the fish shell command hashing issue.
 - `references/claude-code-provisioning.md` - Detailed steps for provisioning Claude Code after copying .claude setup.
-- `references/matching-idclear-monorepo-features.md` - Guide for matching feature set between projects to ensure consistent tool availability
+- `references/matching-devenv-features-across-projects.md` - Guide for matching feature set between projects to ensure consistent tool availability
 
 ## Change Log
 - Initial capture from session fixing dotenv integration error in solana-yield-optimizer repository

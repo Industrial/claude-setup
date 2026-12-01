@@ -12,7 +12,7 @@ assay and upgrade it to the latest version. Leave everything uncommitted."
 | `~/.dotfiles/bin/ci/assay` | wrapper reading rev from devenv.lock via jq | auto-follows, no edit |
 | test-loco-webapp `.cursor/nix/features/program-assay.nix` | pinned version + tarball SRI (fetchurl of GH release) | `0.1.0→0.2.0` + new SRI |
 | solana-yield-optimizer same file | identical copy | same |
-| idclear/monorepo same file | identical copy | same |
+| work monorepo same file | identical copy | same |
 | assay repo `contrib/cursor-setup/program-assay.nix` + own `.cursor/nix/` copy | upstream template, wrapper-style (`releaseHash = null`, `nix run github:…/v${version}`) | default version bump only — deliberately NO SRI |
 
 Key structural fact: the three consumer copies were byte-identical (verified by
@@ -42,7 +42,7 @@ exactly one changed rev per lockfile.
 |---|---|---|
 | ~/.dotfiles full tree (`assay run .`) | 598/598 | — |
 | test-loco-webapp .cursor/nix | 117/117 | — |
-| idclear/monorepo .cursor/nix | 138/138 | — |
+| work monorepo .cursor/nix | 138/138 | — |
 | solana-yield-optimizer .cursor/nix | 135/136 | 135/136 (identical) |
 
 The single solana failure (`devenv.assay.nix::featureCount`, expects 22

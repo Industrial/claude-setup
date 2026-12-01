@@ -292,7 +292,7 @@ feature/common/
 
 - **domain/** — constructors, guards, transforms; no React, no fetch.
 - **types/** — serializable shapes; pair with Schema when crossing HTTP.
-- **Don't duplicate** types already in shared libs — import canonical `NavigationDecision` from `@idclear/frontend`, don't reimplement.
+- **Don't duplicate** types already in shared libs — import canonical `NavigationDecision` from `@acme/frontend`, don't reimplement.
 
 ---
 

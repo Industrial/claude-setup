@@ -41,7 +41,7 @@ export const BookSchema = defineEntity({
 export type IBook = InferEntity<typeof BookSchema>
 ```
 
-With an explicit class (IdClear style):
+With an explicit class (decorator-free, schema-backed style):
 
 ```typescript
 export class Book {
