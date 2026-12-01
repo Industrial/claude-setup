@@ -18,20 +18,20 @@
 #                                        normalised name matches any alternative wins.
 #                                        Adds the issue to the board if it is not on it.
 #
-# Env (defaults are idclear's board):
-#   BOARD_OWNER=idclear  BOARD_NUMBER=4  BOARD_FIELD=Status  BOARD_REPO=idclear/monorepo
-#   BOARD_OWNER_TYPE=org  org | user | auto (auto: try the org, fall back to the user)
+# Env (defaults are the Industrial user board, github.com/users/Industrial/projects/3):
+#   BOARD_OWNER=Industrial  BOARD_NUMBER=3  BOARD_FIELD=Status  BOARD_REPO=Industrial/nixos-dotfiles
+#   BOARD_OWNER_TYPE=user  org | user | auto (auto: try the org, fall back to the user)
 #   BOARD_GH_TOKEN        when set, the GH_TOKEN for this script's own gh calls
 #
 # Exit: 0 ok · 3 no option matched the requested column · 10 token lacks the
 #       project scope · 64 usage · anything else is gh/GraphQL failing.
 set -euo pipefail
 
-owner="${BOARD_OWNER:-idclear}"
-number="${BOARD_NUMBER:-4}"
+owner="${BOARD_OWNER:-Industrial}"
+number="${BOARD_NUMBER:-3}"
 field="${BOARD_FIELD:-Status}"
-repo="${BOARD_REPO:-idclear/monorepo}"
-owner_type="${BOARD_OWNER_TYPE:-org}"
+repo="${BOARD_REPO:-Industrial/nixos-dotfiles}"
+owner_type="${BOARD_OWNER_TYPE:-user}"
 
 # The board's account can differ from the repo's: on a user-owned board only
 # the owner's own token may carry the `project` scope.

@@ -1,21 +1,24 @@
 #!/usr/bin/env bash
-# Wait until a merged commit is actually running on the testing host.
+# Wait until a merged commit is actually running on a Coolify-deployed host.
 #
-# testing.idclear.com is deployed by Coolify from `staging`: a host-side poller
-# notices the new sha within ~60s and queues a deploy (see
-# docs/coolify-testing-host.md). "Merged" therefore is not "deployed", and the
-# public URL cannot tell you either — it sits behind Cloudflare Access and
-# /healthz carries no version. So this asks Coolify itself, over SSH:
+# One deploy watcher a profile can point DEPLOY_WATCH at (see SKILL.md
+# "Profiles"). It fits a repo whose base branch is deployed by Coolify, where a
+# host-side poller notices the new sha and queues a deploy. "Merged" is not
+# "deployed", and a public URL behind an auth proxy with a versionless /healthz
+# cannot tell you either, so this asks Coolify itself, over SSH:
 #
 #   GET /api/v1/deployments/applications/<uuid>   → [{commit, status, …}]
 #
 # A deployment counts when its commit CONTAINS the merge commit (equal to it or
-# a descendant on staging). The poller skips ticks while a deploy is in flight,
-# so a busy morning often deploys our change inside someone else's later sha —
-# that is still our change deployed. Then the origin's /healthz must answer 200.
+# a descendant on the base branch). A poller that skips ticks while a deploy is
+# in flight often deploys our change inside someone else's later sha; that is
+# still our change deployed. Then the origin's /healthz must answer 200.
 #
 # Usage:  watch-deploy.sh <merge-sha> [--interval 60] [--timeout-min 40]
-# Env:    DEPLOY_SSH=targ@212.227.30.157  BASE_BRANCH=staging (the branch that deploys)
+# Env:    DEPLOY_SSH=<user@host> (required)  DEPLOY_HEALTH_HOST=<public hostname> (required)
+#         BASE_BRANCH=main (the branch that deploys)
+#         COOLIFY_TOKEN_FILE=/root/coolify-api-token  COOLIFY_APP_FILE=/root/coolify-app-uuid
+#           (root-only files on the host, read with sudo -n)
 #
 # Exit:   0 deployed and healthy (prints the deployment line)
 #         1 the newest deployment containing the commit FAILED and nothing newer is queued
@@ -33,29 +36,38 @@ while [ $# -gt 0 ]; do
         *) sha="$1"; shift ;;
     esac
 done
-[ -n "$sha" ] || { sed -n '17,18p' "$0" >&2; exit 64; }
+[ -n "$sha" ] || { sed -n '17,21p' "$0" >&2; exit 64; }
 
-host="${DEPLOY_SSH:-targ@212.227.30.157}"
-base_branch="${BASE_BRANCH:-staging}"
+host="${DEPLOY_SSH:-}"
+health_host="${DEPLOY_HEALTH_HOST:-}"
+if [ -z "$host" ] || [ -z "$health_host" ]; then
+    echo "watch-deploy: set DEPLOY_SSH and DEPLOY_HEALTH_HOST (there are no defaults)" >&2; exit 64
+fi
+token_file="${COOLIFY_TOKEN_FILE:-/root/coolify-api-token}"
+app_file="${COOLIFY_APP_FILE:-/root/coolify-app-uuid}"
+base_branch="${BASE_BRANCH:-main}"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=15)
 deadline=$(( $(date +%s) + timeout_min * 60 ))
 
 git fetch -q origin "$base_branch" || true
 sha="$(git rev-parse --verify "$sha^{commit}" 2>/dev/null)" || {
-    echo "watch-deploy: $sha is not a commit known here (fetch origin $base_branch?)" >&2; exit 64; }
+echo "watch-deploy: $sha is not a commit known here (fetch origin $base_branch?)" >&2; exit 64; }
 
 # Logs are huge; strip them on the way out so only the summary crosses the wire
 # when jq exists on the host, and locally otherwise.
 fetch_deployments() {
-    ssh "${ssh_opts[@]}" "$host" '
-        T=$(sudo -n cat /root/coolify-api-token) && A=$(sudo -n cat /root/coolify-app-uuid) || exit 3
-        curl -sf -H "Authorization: Bearer $T" "http://127.0.0.1:8000/api/v1/deployments/applications/$A?take=15"' |
+    # The file paths expand here, on purpose; $T and $A expand on the host.
+    # shellcheck disable=SC2029
+    ssh "${ssh_opts[@]}" "$host" "
+        T=\$(sudo -n cat '$token_file') && A=\$(sudo -n cat '$app_file') || exit 3
+        curl -sf -H \"Authorization: Bearer \$T\" \"http://127.0.0.1:8000/api/v1/deployments/applications/\$A?take=15\"" |
     jq -c '[.deployments[] | {id, commit, status, created_at, updated_at}] | sort_by(.id) | reverse'
 }
 
 healthz() {
+    # shellcheck disable=SC2029  # $health_host expands here, on purpose
     ssh "${ssh_opts[@]}" "$host" \
-        'curl -sk -o /dev/null -w "%{http_code}" -H "Host: testing.idclear.com" https://127.0.0.1/healthz'
+        "curl -sk -o /dev/null -w '%{http_code}' -H 'Host: $health_host' https://127.0.0.1/healthz"
 }
 
 contains() {  # does deployed commit $1 contain our sha?
