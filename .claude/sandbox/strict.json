@@ -241,6 +241,34 @@
         {
           "path": "~/.hermes/auth.json",
           "mode": "deny"
+        },
+        {
+          "mode": "deny",
+          "path": "~/.config/sops-nix"
+        },
+        {
+          "mode": "deny",
+          "path": "~/.claude.json"
+        },
+        {
+          "mode": "deny",
+          "path": "~/.lean-ctx"
+        },
+        {
+          "mode": "deny",
+          "path": "~/.local/state/vctx"
+        },
+        {
+          "mode": "deny",
+          "path": "/var/lib/sops-nix"
+        },
+        {
+          "mode": "deny",
+          "path": "/etc/shadow"
+        },
+        {
+          "mode": "deny",
+          "path": "/etc/gshadow"
         }
       ]
     }

@@ -61,7 +61,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME\"/.claude/hooks/guard-credential-reads.sh",
+            "command": "vctx hook pre-tool-use || { echo 'Credential guard: vctx hook pre-tool-use failed, or vctx is not installed (nixos-dotfiles features.ai.vctx). Refused (fail closed).' >&2; exit 2; }",
             "timeout": 10
           }
         ]
@@ -161,9 +161,17 @@
       "Skill(mcp-debug)"
     ],
     "deny": [
+      "Grep",
+      "Glob",
+      "mcp__lean-ctx__ctx_read",
+      "mcp__lean-ctx__ctx_search",
+      "mcp__lean-ctx__ctx_tree",
+      "mcp__lean-ctx__ctx_glob",
+      "mcp__roam-code",
       "Read(~/.ssh/**)",
       "Read(~/.gnupg/**)",
       "Read(~/.config/sops/**)",
+      "Read(~/.config/sops-nix/**)",
       "Read(~/.config/age/**)",
       "Read(~/.age/**)",
       "Read(//etc/ssh/ssh_host_*_key)",
@@ -175,6 +183,7 @@
       "Read(//**/*.pem)",
       "Read(//**/*.p12)",
       "Read(//**/*.pfx)",
+      "Read(//**/*.age)",
       "Read(~/.config/gh/**)",
       "Read(~/.netrc)",
       "Read(~/.git-credentials)",
@@ -192,15 +201,20 @@
       "Read(~/.config/ngrok/**)",
       "Read(//**/.credentials.json)",
       "Read(//**/.hermes/auth.json)",
+      "Read(~/.claude.json)",
       "Read(~/.gemini/oauth_creds.json)",
       "Read(~/.codex/auth.json)",
       "Read(~/.local/share/opencode/auth.json)",
-      "Read(~/.lean-ctx/keys/**)",
+      "Read(~/.lean-ctx/**)",
+      "Read(~/.local/state/vctx/**)",
       "Read(//**/.env)",
       "Read(//**/.env.*)",
       "Read(//run/secrets*/**)",
       "Read(//run/agenix*/**)",
+      "Read(//var/lib/sops-nix/**)",
       "Read(//**/*.decrypted*)",
+      "Read(//etc/shadow)",
+      "Read(//etc/gshadow)",
       "Read(~/.local/share/keyrings/**)",
       "Read(~/.password-store/**)",
       "Read(~/.pki/**)",
@@ -220,14 +234,7 @@
       "Read(~/.config/discord/**)",
       "Read(~/.config/vesktop/**)",
       "Read(~/.config/legcord/**)",
-      "Read(~/.config/Equicord/**)",
-      "Grep",
-      "Glob",
-      "mcp__lean-ctx__ctx_read",
-      "mcp__lean-ctx__ctx_search",
-      "mcp__lean-ctx__ctx_tree",
-      "mcp__lean-ctx__ctx_glob",
-      "mcp__roam-code"
+      "Read(~/.config/Equicord/**)"
     ],
     "//deny": [
       "Credential locations (claude-setup #5). The Read(...) rules are generated from",

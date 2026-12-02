@@ -42,7 +42,7 @@ renames.tsv            source directories whose basename is a bad skill name
 `check-payload` is referenced here and by `skills.manifest` but does not exist in this payload;
 nothing currently enforces the roster budget automatically.
 
-`settings.json` carries none of the plugin's hooks (only lean-ctx's and the credential guard, see "Credentials"); `extraKnownMarketplaces` and `enabledPlugins` declare
+`settings.json` carries none of the plugin's hooks (only lean-ctx's and vctx's credential hook, see "Credentials"); `extraKnownMarketplaces` and `enabledPlugins` declare
 the plugin instead. Claude Code does **not** auto-install a declared plugin
 ([#23737](https://github.com/anthropics/claude-code/issues/23737), closed as a duplicate of a
 not-planned bug), so the plugin has to be installed once by hand. Until it is, there are no
@@ -74,8 +74,8 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 `vctx` serves `read` (modes `full`, `lines:N-M`, `signatures`), `search`, `tree` and `glob`.
 Every path goes through its own policy (credential deny globs, allowed roots, symlinks
 resolved), every call writes an audit line to `~/.local/state/vctx/audit.jsonl` (paths, never
-contents), and it has no tool that runs a command or opens a connection. The credential guard
-below checks its arguments too.
+contents), and it has no tool that runs a command or opens a connection. Its credential hook
+(below) checks the arguments of every other tool call too.
 
 - `settings.json` pre-approves `mcp__vctx__{read,search,tree,glob}` and **denies** lean-ctx's
   `ctx_read`, `ctx_search`, `ctx_tree` and `ctx_glob`; `CLAUDE.md`, `rules/vctx.md` and the
@@ -148,7 +148,7 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 | `session-id-context.sh` | SessionStart | Re-injects mode/lane/task after resume or compaction | — |
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
 | `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not lint or typecheck | `CLAUDE_SKIP_STOP_GATE=1` |
-| `guard-credential-reads.sh` (in `hooks/`, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a listed credential location; see "Credentials" | none |
+| `vctx hook pre-tool-use` (vctx, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a credential location of vctx's policy; see "Credentials" | none |
 | `test-hooks.sh` | — | The suite for all of the above: `bash plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
@@ -312,47 +312,84 @@ that costs ~200 ms per render.
 
 ## Credentials: denied on every read path
 
-No agent tool reads a credential (claude-setup #5). One list,
-[`hooks/credential-paths.txt`](hooks/credential-paths.txt), names the locations: `~/.ssh`,
-`~/.gnupg`, age and sops keys, private keys anywhere (`id_*`, `*.key`, `*.pem`, `*.p12`),
-`~/.config/gh`, `~/.netrc`, registry and cloud tokens, agent tokens (`.credentials.json`,
-`~/.lean-ctx/keys`), `.env` and `.env.*` anywhere, decrypted secrets (`/run/secrets*`,
-`/run/agenix*`, `*.decrypted*`), keyrings, browser profiles and chat-app profiles. The
-sops-encrypted files in a repository's `secrets/` stay readable: they are ciphertext.
+No agent tool reads a credential (claude-setup #5). There is one list, vctx's built-in policy
+(nixos-dotfiles `rust/tools/vctx/src/policy.vlt`, #660; `vctx policy` prints it with the
+host's additions). It covers:
+- `~/.ssh` and `~/.gnupg`;
+- age and sops keys;
+- private keys anywhere (`id_*`, `*.key`, `*.pem`, `*.p12`, `*.age`);
+- `~/.config/gh` and `~/.netrc`;
+- registry and cloud tokens;
+- agent tokens and state (`.credentials.json`, `~/.claude.json`, `~/.lean-ctx`, vctx's audit log);
+- `.env` and `.env.*` anywhere;
+- decrypted secrets (`/run/secrets*`, `/run/agenix*`, `/var/lib/sops-nix`, `*.decrypted*`) and `/etc/shadow`;
+- keyrings, browser profiles and chat-app profiles.
 
-Two mechanisms enforce the list, because neither covers every route alone:
+Committed env templates (`.env*.example`, `.env*.sample`, `.env*.template`) are not credentials
+(claude-setup #22). The sops-encrypted files in a repository's `secrets/` stay readable, because
+they are ciphertext.
+
+Three mechanisms enforce the list, because no one of them covers every route alone:
 
 | Mechanism | Covers |
 |---|---|
-| `settings.json` `permissions.deny`, `Read(...)` rules generated from the list | native Read, Grep, Glob, and the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...) |
-| `hooks/guard-credential-reads.sh`, PreToolUse on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash, Monitor, `ctx_shell` or `ctx_execute` command; every path argument of the lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
+| `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | native Read, Grep, Glob, and the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...) |
+| `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash, Monitor, `ctx_shell` or `ctx_execute` command; every path argument of the vctx, lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
+| vctx's own tools (`read`, `search`, `tree`, `glob`) | every path they open, as spelled and as resolved; walks skip denied entries |
 
-Permission rules cannot see MCP arguments (a `mcp__server__tool(...)` rule is dropped at load), so
-without the hook `ctx_read ~/.ssh/id_ed25519` would succeed: the path the rule files force is the one
-no deny rule touched. `test-hooks.sh` proves each route is denied against a fake home with planted
-fake credentials, checks that the `Read(...)` rules match the list exactly, and that the hook's
-matcher covers every read tool.
+Permission rules can't see MCP arguments: a `mcp__server__tool(...)` rule is dropped at load. Without
+the hook, an MCP shell or read tool would reach `~/.ssh` unhindered. `test-hooks.sh` checks three things:
+- each route is denied against a fake home with planted fake credentials, by running
+  `settings.json`'s own hook command;
+- the `Read(...)` rules equal `vctx export read-rules`;
+- the hook's matcher covers every read tool.
 
-The hook is wired in `settings.json`, not in the plugin: the plugin that runs is an installed copy
-that changes only on a plugin update, while `settings.json` is read from this checkout. It has no
-escape variable, and it fails closed when its list is missing or an MCP call's input does not parse.
+CI installs a vctx pinned by `VCTX_REV` in `hook-tests.yml`.
 
-In command text (Bash, Monitor, `ctx_shell`, `ctx_execute`), an anywhere-pattern (`.env`,
-`*.key`, `id_rsa*`, ...) counts only when such a file exists. It can exist here, or under a
-directory the command `cd`s into. A word that names nothing cannot leak anything, and command
-text is full of words like `.env.FOO` (a jq path) or `id_rsa` (a grep pattern). Home and
-absolute entries (`~/.ssh`, `/run/secrets`) are refused whether or not the file exists. Path
-arguments of tools stay strict.
+The hook is wired in `settings.json`, not in the plugin. The plugin that runs is an installed copy
+that changes only on a plugin update, while `settings.json` is read from this checkout. The hook has
+no escape variable, and it fails closed in four cases:
+- vctx is missing (the shell's `|| exit 2`);
+- the vctx policy file is broken;
+- an MCP call's input does not parse;
+- vctx answers anything but allow or deny.
 
-What it does **not** stop: a path assembled at run time (a variable, an encoding, a script file
-that opens it) passes a textual check, and MCP servers and hooks run with the operator's full
-access. Only OS-level isolation closes that: the sandbox (claude-setup #6) for Bash, per-session
+**Rollout order:** a host must run a vctx that has `hook` before a claude-setup that calls it goes
+live. An older vctx answers "unknown command", and the wiring turns that into a refusal of every call.
+
+In command text (Bash, Monitor, `ctx_shell`, `ctx_execute`):
+- An anywhere glob (`.env`, `*.key`, `id_rsa*`, ...) counts only when such a file exists, either
+  here or under a directory the command `cd`s into. A word that names nothing can't leak anything,
+  and command text is full of words like `.env.FOO` (a jq path) or `id_rsa` (a grep pattern).
+- A quoted run of punctuation (the `.**` left over from markdown in a `printf`'d body) is prose,
+  not a glob. Quoted strings and here-documents that hold `$(` or a backtick are code, and are
+  checked.
+- Home and absolute entries (`~/.ssh`, `/run/secrets`) are refused whether or not the file exists.
+
+Path arguments of tools stay strict.
+
+The template exceptions can't be expressed as native rules. Claude Code reads a `!` rule relative to
+the working directory, so it carves nothing out of a `//` rule. Native Read of `.env.example`
+therefore stays refused; the hook and vctx allow it.
+
+What it does **not** stop:
+- a path assembled at run time (a variable, an encoding, a script file that opens it) passes a
+  textual check;
+- MCP servers and hooks run with the operator's full access.
+
+Only OS-level isolation closes that: the sandbox (claude-setup #6) for Bash, and per-session
 microVMs (nixos-dotfiles #353) for everything. Anything an agent read before the list existed may
 still sit in lean-ctx's archives (`ctx_expand`).
 
-To add a location: add a line to `credential-paths.txt`, add the matching `Read(...)` rule to
-`settings.json` (`~/X` → `Read(~/X)`, `/X` → `Read(//X)`, `**/X` → `Read(//**/X)`, a trailing
-`/` → `/**`), and run `test-hooks.sh`.
+To add a location:
+1. Add it to `builtin_deny` in vctx's `policy.vlt` and land that in nixos-dotfiles.
+2. Regenerate `settings.json`'s `Read(...)` rules from `vctx export read-rules` and the sandbox's
+   `credentials.files` from `vctx export sandbox`.
+3. Bump `VCTX_REV` in `hook-tests.yml`.
+4. Run `test-hooks.sh`.
+
+For a single host, `~/.config/vctx/policy.json` adds globs that the hook and vctx enforce at run
+time.
 ## Sandbox profile (opt-in, off by default)
 
 Claude Code's Bash sandbox (bubblewrap + socat, declared by nixos-dotfiles#588) is available as
@@ -369,8 +406,8 @@ The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and `LEAN_CTX_DISABLED=1` an
   unsandboxed retry, which bypass mode would otherwise grant without a prompt).
 - **Network.** `strictAllowlist`: hosts off the allowlist are refused, not prompted. The
   allowlist is GitHub, the Nix caches, crates.io and npm.
-- **Credentials.** `credentials.files` denies every literal location of
-  `hooks/credential-paths.txt`, plus `~/.claude/.credentials.json`, inside the sandbox.
+- **Credentials.** `credentials.files` denies every literal location of vctx's policy
+  (`vctx export sandbox`), plus `~/.claude/.credentials.json`, inside the sandbox.
 - **Writes.** Beyond the working directory and `$TMPDIR`: `~/.cache/nix`, `~/.lean-ctx` and the
   devenv state.
 - **Excluded commands.** `git push *`, `gh *` and `bin/with-devenv gh *` run unsandboxed, with

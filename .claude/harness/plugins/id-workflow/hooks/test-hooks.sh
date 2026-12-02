@@ -401,11 +401,25 @@ expect 3 "$(plugin_hook_dupes "$gate_fx/dupe-settings.json" | wc -l | tr -d ' ')
 
 
 echo
-echo "guard-credential-reads.sh — credentials on every read path (claude-setup #5)"
+echo "vctx hook pre-tool-use — credentials on every read path (claude-setup #5, nixos-dotfiles #660)"
 # A fake home with planted fake credentials. Nothing here is a real secret, and
 # the real ~ is never touched: HOME points at the fixture for every call.
-cred_hook="../../../../hooks/guard-credential-reads.sh"
-cred_list="$repo/.claude/hooks/credential-paths.txt"
+#
+# The hook is vctx's (nixos-dotfiles rust/tools/vctx): the one credential list is its
+# policy. Each call runs settings.json's own hook command, so the wiring is what is
+# tested. CI installs a pinned vctx (hook-tests.yml); locally it is on PATH with
+# features.ai.vctx, or VCTX names a binary.
+cred_settings="$repo/.claude/settings.json"
+cred_cmdline="$(jq -r '.hooks.PreToolUse[].hooks[].command | select(test("vctx hook pre-tool-use"))' "$cred_settings")"
+vctx_bin="${VCTX:-$(command -v vctx || true)}"
+if [ -n "$vctx_bin" ] && [ -x "$vctx_bin" ]; then
+    ok "vctx is installed for the credential hook ($("$vctx_bin" --version))"
+else
+    bad "vctx is installed for the credential hook" "no vctx on PATH and no VCTX: every row below fails closed"
+fi
+vctx_dir="$gate_fx/vctx-bin"
+mkdir -p "$vctx_dir"
+[ -z "$vctx_bin" ] || ln -s "$vctx_bin" "$vctx_dir/vctx"
 cred_home="$gate_fx/cred-home"
 cred_repo="$gate_fx/cred-repo"
 mkdir -p "$cred_home/.ssh" "$cred_home/.config/gh" "$cred_home/.lean-ctx/keys" "$cred_home/.mozilla/firefox/p" \
@@ -424,10 +438,20 @@ echo "API_TOKEN=" >"$cred_repo/.env.example"
 ln -s .env "$cred_repo/.env.sample"
 
 cred() {   # cred <tool> <json-tool-input>  -> allow|deny, HOME and cwd on the fixtures
-    local p
+    local p out status
     p="$(jq -nc --arg t "$1" --arg cwd "$cred_repo" --argjson ti "$2" \
         '{hook_event_name:"PreToolUse", tool_name:$t, cwd:$cwd, tool_input:$ti}')"
-    HOME="$cred_home" verdict "$cred_hook" "$p"
+    # Claude Code runs the command in a shell; exit 2 is a refusal (stderr is the reason).
+    out="$(cd "$cred_repo" && printf '%s' "$p" | env -u VCTX_POLICY -u VCTX_AUDIT -u XDG_CONFIG_HOME -u XDG_STATE_HOME \
+        ${CRED_POLICY:+VCTX_POLICY="$CRED_POLICY"} HOME="$cred_home" PATH="${CRED_PATH:-$vctx_dir:$PATH}" "$BASH" -c "$cred_cmdline" 2>/dev/null)"
+    status=$?
+    if [ "$status" = 2 ]; then
+        echo "deny"
+    elif [ -z "$out" ]; then
+        echo "allow"
+    else
+        printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "malformed"'
+    fi
 }
 ssh_key="$cred_home/.ssh/id_ed25519"
 gh_hosts="$cred_home/.config/gh/hosts.yml"
@@ -479,7 +503,10 @@ expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"src/innocent.txt"}')"    
 expect deny  "$(cred mcp__lean-ctx__ctx_search "{\"pattern\":\"oauth_token\",\"path\":\"$cred_home\"}")" "search rooted at ~ walks into ~/.ssh"
 expect deny  "$(cred Bash "{\"command\":\"grep -rn oauth_token $cred_home/.config\"}")"      "Bash grep -r rooted above ~/.config/gh"
 expect deny  "$(cred mcp__lean-ctx__ctx_read '[1,2]')"                                       "unparseable MCP input fails closed"
-expect deny  "$(CLAUDE_CREDENTIAL_PATHS=/nonexistent cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')" "missing credential list fails closed"
+echo '{"allow": ["~/.ssh/**"]}' >"$gate_fx/broken-policy.json"
+expect deny  "$(CRED_POLICY="$gate_fx/broken-policy.json" cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')" "a broken vctx policy file fails closed"
+expect deny  "$(CRED_PATH=/nonexistent cred mcp__vctx__read '{"path":"src/main.rs"}')"      "vctx missing from PATH fails closed"
+expect deny  "$(cred mcp__vctx__read '{"path":"~/.local/state/vctx/audit.jsonl"}')"          "vctx's own audit log is refused"
 
 
 # Anywhere-patterns in command text count only when the file exists (here or under a cd).
@@ -511,13 +538,6 @@ expect deny  "$(cred_cmd 'cat .env.sample')"                                    
 expect deny  "$(cred Read '{"file_path":".env.sample"}')"                                    "#22 hole: Read of a template-named symlink to .env"
 expect deny  "$(cred_cmd 'cat .env')"                                                        "#22: .env itself stays refused"
 expect deny  "$(cred mcp__vctx__read '{"path":"nothing/.env.local"}')"                       "#22: .env.local stays refused"
-# The awk lexer that finds unquoted words, on its own.
-unq_awk="$repo/.claude/hooks/unquoted.awk"
-expect "a       b" "$(printf '%s' "a 'x y' b" | awk -v sq="'" -f "$unq_awk")"                "unquoted.awk blanks a single-quoted string"
-expect "a         b" "$(printf '%s' 'a "x\" y" b' | awk -v sq="'" -f "$unq_awk")"          "unquoted.awk blanks a double-quoted string with an escaped quote"
-expect 'a "$(b)" c' "$(printf '%s' 'a "$(b)" c' | awk -v sq="'" -f "$unq_awk")"              "unquoted.awk keeps a double-quoted string holding \$( )"
-expect "x  y" "$(printf '%s' 'x\*y' | awk -v sq="'" -f "$unq_awk")"                          "unquoted.awk blanks a backslash escape"
-expect "$(printf 'cat <<E\n   \n \nls')" "$(printf 'cat <<E\n.**\nE\nls' | awk -v sq="'" -f "$unq_awk")" "unquoted.awk blanks a here-document body and resumes after it"
 # Ordinary work stays allowed.
 expect allow "$(cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')"                     "ctx_read a source file"
 expect allow "$(cred mcp__lean-ctx__ctx_search '{"pattern":"main","path":"src"}')"          "ctx_search in the repo"
@@ -532,10 +552,11 @@ expect allow "$(cred mcp__vctx__uses '{"name":"main"}')"                        
 expect allow "$(cred mcp__vctx__impact '{"path":"src/main.rs"}')"                           "vctx impact of a source file"
 expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_path:$r}')")"  "git_log in a repo"
 
-# settings.json wires the hook for every read path, and its Read(...) rules are
-# exactly the list (generated: ~/X -> Read(~/X), /X -> Read(//X), **/X -> Read(//**/X),
-# a trailing / -> /**).
-cred_matcher="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-credential-reads.sh"))) | .matcher' "$repo/.claude/settings.json")"
+# settings.json wires the hook for every read path, and its Read(...) rules are exactly
+# vctx's built-in policy (`vctx export read-rules`: ~/X -> Read(~/X), /X -> Read(//X),
+# **/X -> Read(//**/X)). To add a location: add it to builtin_deny in nixos-dotfiles
+# rust/tools/vctx/src/policy.vlt, then regenerate the rules here from `vctx export`.
+cred_matcher="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("vctx hook pre-tool-use"))) | .matcher' "$cred_settings")"
 for t in Read Grep Glob Bash Monitor WebFetch mcp__vctx__read mcp__vctx__search mcp__lean-ctx__ctx_read mcp__lean-ctx__ctx_shell mcp__lean-ctx__ctx_execute \
     mcp__roam-code__roam_file_info mcp__git__git_show mcp__fetch__fetch mcp__mcp-debugger__start_debugging; do
     if [ -n "$cred_matcher" ] && printf '%s' "$t" | grep -Eqx "$cred_matcher"; then
@@ -544,15 +565,17 @@ for t in Read Grep Glob Bash Monitor WebFetch mcp__vctx__read mcp__vctx__search 
         bad "settings.json runs the guard for $t" "matcher: ${cred_matcher:-<none>}"
     fi
 done
-cred_want="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$cred_list" | grep -v -e '^$' -e '^!' \
-    | sed -E -e 's#^(.*)/$#\1/**#' -e 's#^\*\*/#//**/#' -e 's#^/([^/])#//\1#' -e 's#^(.*)$#Read(\1)#' | sort)"
-cred_have="$(jq -r '.permissions.deny[] | select(startswith("Read("))' "$repo/.claude/settings.json" | sort)"
-if [ "$cred_want" = "$cred_have" ]; then
-    ok "settings.json Read(...) deny rules match credential-paths.txt ($(printf '%s\n' "$cred_want" | wc -l | tr -d ' ') rules)"
+cred_want="$("$vctx_dir/vctx" export read-rules 2>/dev/null | sort)"
+cred_have="$(jq -r '.permissions.deny[] | select(startswith("Read("))' "$cred_settings" | sort)"
+if [ -n "$cred_want" ] && [ "$cred_want" = "$cred_have" ]; then
+    ok "settings.json Read(...) deny rules match vctx export read-rules ($(printf '%s\n' "$cred_want" | wc -l | tr -d ' ') rules)"
 else
-    bad "settings.json Read(...) deny rules match credential-paths.txt" \
+    bad "settings.json Read(...) deny rules match vctx export read-rules" \
         "$(diff <(printf '%s\n' "$cred_want") <(printf '%s\n' "$cred_have") | grep '^[<>]' | head -n 5 | tr '\n' ' ')"
 fi
+for gone in guard-credential-reads.sh credential-paths.txt unquoted.awk; do
+    [ ! -e "$repo/.claude/hooks/$gone" ] && ok "retired: hooks/$gone (the hook and the list are vctx's)" || bad "retired: hooks/$gone" "still present"
+done
 
 echo
 echo "sandbox profile — opt-in, never the default (claude-setup #6)"
@@ -567,12 +590,13 @@ expect strict "$(jq -r '.env.CLAUDE_SANDBOX_PROFILE // empty' "$sb_profile")" "p
 for t in mcp__lean-ctx__ctx_shell mcp__lean-ctx__shell mcp__lean-ctx__ctx_call mcp__lean-ctx__ctx_execute mcp__mcp-debugger__start_debugging; do
     expect true "$(jq -r --arg t "$t" '.permissions.deny | index($t) != null' "$sb_profile")" "profile denies $t (it would run outside the sandbox)"
 done
-# Every literal home or absolute credential location is unreadable inside the sandbox too.
-sb_missing="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$repo/.claude/hooks/credential-paths.txt" \
-    | grep -E '^(~/|/)' | grep -v '[*?]' | sed 's#/$##' \
-    | while IFS= read -r p; do jq -e --arg p "$p" '.sandbox.credentials.files | any(.path == $p and .mode == "deny")' "$sb_profile" >/dev/null || echo "$p"; done)"
-[ -z "$sb_missing" ] && ok "profile: credentials.files denies every literal entry of credential-paths.txt" \
-    || bad "profile: credentials.files denies every literal entry of credential-paths.txt" "missing: $(printf '%s' "$sb_missing" | tr '\n' ' ')"
+# Every literal home or absolute credential location of vctx's policy is unreadable inside
+# the sandbox too (`vctx export sandbox`).
+sb_want="$("$vctx_dir/vctx" export sandbox 2>/dev/null)"
+sb_missing="$(printf '%s' "${sb_want:-[]}" | jq -r --slurpfile prof "$sb_profile" \
+    '.[] | .path as $p | select(($prof[0].sandbox.credentials.files | any(.path == $p and .mode == "deny")) | not) | $p')"
+[ -n "$sb_want" ] && [ -z "$sb_missing" ] && ok "profile: credentials.files denies every location of vctx export sandbox" \
+    || bad "profile: credentials.files denies every location of vctx export sandbox" "missing: $(printf '%s' "${sb_missing:-<no vctx>}" | tr '\n' ' ')"
 
 # lean-ctx's Bash rewrite (`lean-ctx -c '<cmd>'`) defeats excludedCommands. lean-ctx rewrites
 # its own hook entries in settings.json at every MCP start, so the hook cannot be gated there;
