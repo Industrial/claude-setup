@@ -80,11 +80,17 @@ entries_kind=()
 entries_pat=()
 entries_dir=()
 entries_raw=()
+# Exceptions ("!**/X"): names carved out of the anywhere-patterns (claude-setup #22).
+except_pat=()
 while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"
     line="${line#"${line%%[![:space:]]*}"}"
     line="${line%"${line##*[![:space:]]}"}"
     [ -n "$line" ] || continue
+    case "$line" in
+        '!**/'*) except_pat+=("${line#\!\*\*/}") && continue ;;
+        '!'*) continue ;;
+    esac
     raw="$line"
     dir=0
     case "$line" in */) dir=1 && line="${line%/}" ;; esac
@@ -103,6 +109,16 @@ done <"$list"
 # The helpers below return through globals (HIT, ABS) rather than stdout: a
 # command substitution forks, and a long heredoc command has hundreds of words.
 
+# excepted <abs-path>: status 0 when the file's name is carved out by a "!" line
+excepted() {
+    local p="$1" e
+    for e in "${except_pat[@]}"; do
+        # shellcheck disable=SC2053
+        if [[ $p == */$e ]]; then return 0; fi
+    done
+    return 1
+}
+
 # matches <abs-path>: status 0 on a hit, the entry in HIT
 matches() {
     local p="$1" i pat
@@ -110,7 +126,7 @@ matches() {
         pat="${entries_pat[$i]}"
         if [ "${entries_kind[$i]}" = W ]; then
             # shellcheck disable=SC2053
-            if [[ $p == */$pat ]] || { [ "${entries_dir[$i]}" = 1 ] && [[ $p == */$pat/* ]]; }; then
+            if { [[ $p == */$pat ]] && ! excepted "$p"; } || { [ "${entries_dir[$i]}" = 1 ] && [[ $p == */$pat/* ]]; }; then
                 HIT="${entries_raw[$i]}"
                 HIT_KIND=W
                 return 0
@@ -188,8 +204,9 @@ exists_for_command() {
 # cannot leak anything, and command text is full of words like `.env.FOO` (a jq path)
 # or `id_rsa` (a grep pattern). Home and absolute entries (~/.ssh, /run/secrets) are
 # refused whether or not the file exists.
+# expand=0: the word is not expanded as a glob (quoted prose, see check_command).
 check_path() {
-    local raw="$1" base="$2" walk="$3" in_cmd="${4:-0}" abs real g n=0
+    local raw="$1" base="$2" walk="$3" in_cmd="${4:-0}" expand="${5:-1}" abs real g n=0
     [ -n "$raw" ] || return 0
     absolute "$raw" "$base"
     abs="$ABS"
@@ -209,6 +226,7 @@ check_path() {
     if [ "$walk" = 1 ] && covers "$abs"; then
         deny "Credential guard: refused, '$raw' is at or above a credential directory ($HIT), so a search or walk rooted there would read it. Nothing ran. Narrow the path to the directory you actually need."
     fi
+    [ "$expand" = 1 ] || return 0
     case "$abs" in
         *[*?[]*)
             while IFS= read -r g; do
@@ -226,7 +244,7 @@ check_path() {
 
 # check_command <command-text> <base>
 check_command() {
-    local cmd="$1" base="$2" walk=0 tok
+    local cmd="$1" base="$2" walk=0 tok unq nl=$'\n' expand
     cmd="${cmd//\$\{HOME\}/$home}"
     cmd="${cmd//\$HOME/$home}"
     # Commands that read whole trees: a root at or above a credential directory
@@ -243,12 +261,23 @@ check_command() {
         absolute "$tok" "$base"
         CMD_DIRS+=("$ABS")
     done < <(printf '%s\n' "$cmd" | grep -oE '(^|[;&|(`[:space:]])(cd|pushd)[[:space:]]+[^;&|)[:space:]]+' | sed -E 's/^.*(cd|pushd)[[:space:]]+//' | tr -d "'\"")
+    # The words the shell itself would see unquoted (claude-setup #22).
+    unq="$nl$(printf '%s\n' "$cmd" | awk -v sq="'" -f "$here/unquoted.awk" | tr " \t\r\n'\"\`;|&<>(){}=,:" '\n' | sort -u)$nl"
     # Words are split on whitespace, quotes and shell punctuation, each distinct
     # word checked once. Flags and URL remnants (//host/...) are not paths.
+    # A word with glob characters is expanded only when it holds a letter or digit
+    # (a pattern such as '.env*' handed to find) or the shell itself would expand it
+    # (it stands unquoted). A quoted run of punctuation, such as the `.**` left over
+    # from markdown in a printf'd comment body, is prose (claude-setup #22).
     while IFS= read -r tok; do
         [ -n "$tok" ] || continue
         case "$tok" in -* | //*) continue ;; esac
-        check_path "$tok" "$base" "$walk" 1
+        expand=1
+        case "$tok" in
+            *[[:alnum:]]*) ;;
+            *) case "$unq" in *"$nl$tok$nl"*) ;; *) expand=0 ;; esac ;;
+        esac
+        check_path "$tok" "$base" "$walk" 1 "$expand"
     done < <(printf '%s\n' "$cmd" | tr " \t\r\n'\"\`;|&<>(){}=,:" '\n' | sort -u)
 }
 

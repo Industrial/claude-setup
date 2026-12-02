@@ -419,6 +419,9 @@ echo "API_TOKEN=FAKE" >"$cred_repo/.env"
 echo "FAKE" >"$cred_repo/secrets/db.decrypted.yaml"
 echo "fn main() {}" >"$cred_repo/src/main.rs"
 ln -s "$cred_home/.ssh/id_ed25519" "$cred_repo/src/innocent.txt"
+echo "API_TOKEN=" >"$cred_repo/.env.example"
+# A "template" that is really the secret: the exception never reaches through a symlink.
+ln -s .env "$cred_repo/.env.sample"
 
 cred() {   # cred <tool> <json-tool-input>  -> allow|deny, HOME and cwd on the fixtures
     local p
@@ -485,6 +488,34 @@ expect allow "$(cred Bash '{"command":"jq .env.LEAN_CTX_DISABLED settings.json"}
 expect allow "$(cred Bash '{"command":"grep -n id_rsa src/main.rs"}')"                         "Bash grep for the word id_rsa (no such file) is allowed"
 expect deny  "$(cred Bash '{"command":"cat ~/.ssh/nothing-here"}')"                             "Bash home entries are refused even when the file is absent"
 expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"nothing/.env"}')"                       "path arguments stay strict: a missing .env is still refused"
+
+# claude-setup #22: committed env templates are not credentials, and quoted prose is
+# not a glob. Each row is a shape that was refused live, or the hole a fix could open.
+cred_cmd() { cred Bash "$(jq -nc --arg c "$1" '{command:$c}')"; }
+expect allow "$(cred_cmd 'printf "Done. **Fixed in \`guard\`.**\n" >.tmp/body.md && gh issue comment 22 -F .tmp/body.md')" \
+    "#22: printf body with escaped backticks (the .** fragment) is allowed, with a real .env beside it"
+expect allow "$(cred_cmd 'gh issue create --title "guard refuses .env.example" --body x')" "#22: an issue title naming .env.example is allowed"
+expect allow "$(cred_cmd 'cat .env.example')"                                                "#22: Bash cat .env.example (a committed template)"
+expect allow "$(cred Read '{"file_path":".env.example"}')"                                   "#22: Read .env.example"
+expect allow "$(cred mcp__vctx__read '{"path":".env.example"}')"                             "#22: vctx read .env.example (guard side)"
+expect allow "$(cred_cmd $'cat >.tmp/b.md <<\'EOF\'\n**see `x`.**\nEOF')"                    "#22: a quoted here-document body is prose"
+expect allow "$(cred_cmd 'git commit -m "docs: the **.** case"')"                            "#22: a quoted run of punctuation is not expanded"
+expect deny  "$(cred_cmd 'cat .*')"                                                          "#22 hole: an unquoted .* still reaches .env"
+expect deny  "$(cred_cmd 'ls -la .** && cat .**')"                                           "#22 hole: an unquoted .** still reaches .env"
+expect deny  "$(cred_cmd 'echo "$(cat .*)"')"                                                "#22 hole: a glob inside \$( ) in double quotes is code"
+expect deny  "$(cred_cmd $'cat <<EOF\n$(cat .*)\nEOF')"                                      "#22 hole: an unquoted here-document with \$( ) is code"
+expect deny  "$(cred_cmd "find . -name '.env*' -exec cat {} +")"                             "#22 hole: a quoted pattern with letters still expands"
+expect deny  "$(cred_cmd 'cat .env.sample')"                                                 "#22 hole: a template name that is a symlink to .env"
+expect deny  "$(cred Read '{"file_path":".env.sample"}')"                                    "#22 hole: Read of a template-named symlink to .env"
+expect deny  "$(cred_cmd 'cat .env')"                                                        "#22: .env itself stays refused"
+expect deny  "$(cred mcp__vctx__read '{"path":"nothing/.env.local"}')"                       "#22: .env.local stays refused"
+# The awk lexer that finds unquoted words, on its own.
+unq_awk="$repo/.claude/hooks/unquoted.awk"
+expect "a       b" "$(printf '%s' "a 'x y' b" | awk -v sq="'" -f "$unq_awk")"                "unquoted.awk blanks a single-quoted string"
+expect "a         b" "$(printf '%s' 'a "x\" y" b' | awk -v sq="'" -f "$unq_awk")"          "unquoted.awk blanks a double-quoted string with an escaped quote"
+expect 'a "$(b)" c' "$(printf '%s' 'a "$(b)" c' | awk -v sq="'" -f "$unq_awk")"              "unquoted.awk keeps a double-quoted string holding \$( )"
+expect "x  y" "$(printf '%s' 'x\*y' | awk -v sq="'" -f "$unq_awk")"                          "unquoted.awk blanks a backslash escape"
+expect "$(printf 'cat <<E\n   \n \nls')" "$(printf 'cat <<E\n.**\nE\nls' | awk -v sq="'" -f "$unq_awk")" "unquoted.awk blanks a here-document body and resumes after it"
 # Ordinary work stays allowed.
 expect allow "$(cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')"                     "ctx_read a source file"
 expect allow "$(cred mcp__lean-ctx__ctx_search '{"pattern":"main","path":"src"}')"          "ctx_search in the repo"
@@ -510,7 +541,7 @@ for t in Read Grep Glob Bash Monitor WebFetch mcp__vctx__read mcp__vctx__search 
         bad "settings.json runs the guard for $t" "matcher: ${cred_matcher:-<none>}"
     fi
 done
-cred_want="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$cred_list" | grep -v '^$' \
+cred_want="$(sed -e 's/#.*//' -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' "$cred_list" | grep -v -e '^$' -e '^!' \
     | sed -E -e 's#^(.*)/$#\1/**#' -e 's#^\*\*/#//**/#' -e 's#^/([^/])#//\1#' -e 's#^(.*)$#Read(\1)#' | sort)"
 cred_have="$(jq -r '.permissions.deny[] | select(startswith("Read("))' "$repo/.claude/settings.json" | sort)"
 if [ "$cred_want" = "$cred_have" ]; then
