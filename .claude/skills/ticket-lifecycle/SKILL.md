@@ -230,7 +230,7 @@ sentence — *what the reporter will do to check you fixed it*.
 
 ### 2b Diagnose (RESEARCH)
 
-Read-only. `ctx_compose` first, then `roam_context` / `roam_uses` / `roam_trace` on the symbols
+Read-only. `ctx_compose` first, then vctx `symbols` / `uses` / `impact` on the symbols
 the ticket implicates. Produce: the phenomenon, ranked hypotheses, the cheapest disproof for
 each, and the current behaviour of the code you believe is at fault — quoted, with
 `path:line`.

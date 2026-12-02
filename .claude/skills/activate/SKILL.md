@@ -16,8 +16,7 @@ Run this initialization sequence at the start of your Hermes Agent session to ve
    - If MCP server is unreachable, fall back to: `devenv shell -- cat /path/to/lean-ctx/cheatsheet.md` or inspect files directly with terminal commands
    - Continue to next step even if this fails
 
-2. **Roam:** Run `devenv shell -- roam health` to verify codebase index.
-   - If MCP server is unreachable, fall back to: `devenv shell -- roam` commands directly or skip if persistently failing
+2. **Code index:** call `mcp__vctx__index` (vctx) to bring the code index up to date; queries refuse a stale one.
    - Continue to next step even if this fails
 
 3. **Maestro:** Run `devenv shell -- maestro status --json` (missions/tasks).
@@ -29,7 +28,7 @@ Run this initialization sequence at the start of your Hermes Agent session to ve
 
 5. Verify MCP servers from `.mcp.json`:
 
-   **Always on:** lean-ctx · roam-code · context7 · searxng · github (official Docker image) · maestro
+   **Always on:** vctx · lean-ctx · context7 · searxng · github (official Docker image) · maestro
 
    **On demand** (set `disabled: false` when needed): rust-docs · nats · docker · postgres · questdb · mcp-debugger · definitively · temporal · playwright · chrome-devtools · figma-mcp-go
 

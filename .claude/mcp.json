@@ -10,12 +10,6 @@
       "command": "lean-ctx",
       "args": []
     },
-    "roam-code": {
-      "command": "roam",
-      "args": [
-        "mcp"
-      ]
-    },
     "context7": {
       "command": "context7-mcp",
       "args": []

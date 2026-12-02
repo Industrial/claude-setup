@@ -7,19 +7,19 @@ used with Hermes Agent. Load the mcp-tool-selection skill at session start to ap
 
 | Priority | Server      | Purpose                      | When to use                                                       |
 |----------|-------------|------------------------------|--------------------------------------------------------------------|
-| 1        | roam-code   | Codebase navigation and understanding | Finding call sites, tracing symbols, mapping dependencies — ALWAYS before reading or editing |
+| 1        | vctx        | Code understanding and reads | `symbols`, `uses`, `deps`, `impact` for call sites, definitions, dependencies and blast radius — ALWAYS before reading or editing |
 | 2        | lean-ctx    | File reads and all file writes  | `ctx_read` to read, `ctx_patch` to write; never a native `Edit`/`Write` |
 | 3        | context7    | Library docs lookup            | Current API docs for third-party libraries; do not rely on training data |
 | 4        | searxng     | Web search                     | Anything not in this repository and not a library's docs |
 
 Serena held priority 4 and is removed. Its structural edits are `ctx_patch`'s
 (`op="replace_symbol"` renames a function or type in place), and the
-navigation it offered is roam-code's, without the language server.
+navigation it offered is vctx's code index, without the language server.
 
 ## Tool Selection Rules
 
-- Always **understand with roam-code first** — `roam_context` to orient,
-  `roam_preflight` before a structural change. Never open with a grep.
+- Always **understand with vctx's code index first** — `symbols` / `uses` to orient,
+  `impact` before a structural change. Never open with a grep.
 - Always **write with lean-ctx `ctx_patch`** — `op="replace_unique"` for an
   exact snippet (no prior read needed), `op="create"` for a new file,
   `op="replace_symbol"` for a named function or type, `ops: [...]` to batch

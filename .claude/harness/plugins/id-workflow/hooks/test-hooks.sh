@@ -451,6 +451,8 @@ for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
     expect deny "$(cred mcp__vctx__read "{\"path\":$tj}")"                                  "vctx read $short"
     expect deny "$(cred mcp__vctx__search "{\"pattern\":\"token\",\"path\":$tj}")"          "vctx search $short"
     expect deny "$(cred mcp__vctx__tree "{\"path\":$(jq -nc --arg p "${target%/*}" '$p')}")" "vctx tree of $short's dir"
+    expect deny "$(cred mcp__vctx__impact "{\"path\":$tj}")"                                "vctx impact $short"
+    expect deny "$(cred mcp__vctx__deps "{\"path\":$tj}")"                                  "vctx deps $short"
     expect deny "$(cred mcp__lean-ctx__ctx_shell "$(jq -nc --arg c "cat $target" '{command:$c}')")" "ctx_shell $short"
     expect deny "$(cred mcp__lean-ctx__shell "$(jq -nc --arg c "head -1 $target" '{command:$c}')")" "lean-ctx shell $short"
     expect deny "$(cred mcp__lean-ctx__ctx_call "$(jq -nc --arg c "cat $target" '{name:"ctx_execute",arguments:{language:"shell",code:$c}}')")" "ctx_call -> ctx_execute $short"
@@ -526,7 +528,8 @@ expect allow "$(cred mcp__lean-ctx__ctx_shell '{"command":"git status && ls -la 
 expect allow "$(cred Bash '{"command":"curl -fsS https://example.com/a/b | head"}')"        "Bash curl https"
 expect allow "$(cred mcp__fetch__fetch '{"url":"https://example.com/"}')"                    "fetch https"
 expect allow "$(cred mcp__lean-ctx__ctx_patch '{"path":"src/main.rs","new_text":"// see ~/.ssh/id_ed25519"}')" "writing text that names a credential path"
-expect allow "$(cred mcp__roam-code__roam_context '{"symbol":"main"}')"                      "roam_context symbol"
+expect allow "$(cred mcp__vctx__uses '{"name":"main"}')"                                  "vctx uses a name"
+expect allow "$(cred mcp__vctx__impact '{"path":"src/main.rs"}')"                           "vctx impact of a source file"
 expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_path:$r}')")"  "git_log in a repo"
 
 # settings.json wires the hook for every read path, and its Read(...) rules are
@@ -620,6 +623,47 @@ if [ "$(jq -r '.mcpServers.vctx | "\(.command) \(.args | join(" "))"' "$repo/.cl
     ok "mcp.json declares vctx (vctx mcp)"
 else
     bad "mcp.json declares vctx (vctx mcp)" "$(jq -c '.mcpServers.vctx' "$repo/.claude/mcp.json")"
+fi
+
+# ---- vctx code index takes over from roam-code (Industrial/nixos-dotfiles#661) ----------
+# The index tools are pre-approved and in the id-* agents; roam-code is denied as a whole
+# server, allowed nowhere, listed by no agent, not declared in mcp.json and routed to by no
+# rule. The way back is reverting the commit that added this block.
+for t in index symbols uses deps impact; do
+    if jq -e --arg t "mcp__vctx__$t" '.permissions.allow | index($t)' "$st" >/dev/null; then
+        ok "settings.json pre-approves mcp__vctx__$t"
+    else
+        bad "settings.json pre-approves mcp__vctx__$t" "missing from permissions.allow"
+    fi
+done
+if jq -e '(.permissions.deny | index("mcp__roam-code")) and ([.permissions.allow[] | select(startswith("mcp__roam-code"))] | length == 0)' "$st" >/dev/null; then
+    ok "settings.json denies roam-code and allows none of it"
+else
+    bad "settings.json denies roam-code and allows none of it" "$(jq -c '[.permissions.allow[], .permissions.deny[] | select(startswith("mcp__roam"))]' "$st")"
+fi
+if jq -e '.mcpServers | has("roam-code") | not' "$repo/.claude/mcp.json" >/dev/null; then
+    ok "mcp.json no longer declares roam-code"
+else
+    bad "mcp.json no longer declares roam-code" "still declared"
+fi
+agents="$repo/.claude/harness/plugins/id-workflow/agents"
+if grep -l "roam" "$agents"/*.md >/dev/null 2>&1; then
+    bad "no id-* agent names roam" "$(grep -l "roam" "$agents"/*.md | tr '\n' ' ')"
+else
+    ok "no id-* agent names roam"
+fi
+for a in "$agents"/id-*.md; do
+    if grep -q '^tools:.*mcp__vctx__uses' "$a" && grep -q '^tools:.*mcp__vctx__impact' "$a"; then
+        ok "$(basename "$a") has vctx uses and impact"
+    else
+        bad "$(basename "$a") has vctx uses and impact" "$(grep '^tools:' "$a")"
+    fi
+done
+if [ ! -e "$repo/.claude/rules/roam-code.md" ] && grep -q "mcp__vctx__uses" "$repo/.claude/CLAUDE.md" "$repo/.claude/rules/vctx.md" \
+    && ! grep -q "roam_context" "$repo/.claude/CLAUDE.md" "$repo"/.claude/rules/*.md; then
+    ok "CLAUDE.md and rules route code questions to vctx, not roam"
+else
+    bad "CLAUDE.md and rules route code questions to vctx, not roam" "rules/roam-code.md exists, or roam_context routing remains"
 fi
 echo
 printf 'passed %d, failed %d\n' "$pass" "$fail"

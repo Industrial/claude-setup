@@ -21,7 +21,7 @@ Use when you want to:
 ## Guidelines
 - **Do not change/generate any files yet.** This is a pure discussion mode.
 - Focus on asking questions, sharing observations, and building shared understanding.
-- Use read-only tools: read/search/roam/lean-ctx/Context7/searxng to gather information.
+- Use read-only tools: vctx (read, search, code index)/Context7/searxng to gather information.
 - Avoid suggesting specific implementation details that would require file changes.
 - Keep the conversation exploratory and open-ended.
 

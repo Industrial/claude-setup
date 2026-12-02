@@ -9,7 +9,7 @@ description: >
   assistant: "Dispatching id-architect to draft the hierarchical plan and the Maestro spec."</example>
   <example>Context: Two plausible architectures for a migration.
   assistant: "Running two id-architect agents on the competing framings, then judging them."</example>
-tools: mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__lean-ctx__ctx_patch, mcp__roam-code__roam_search_symbol, mcp__roam-code__roam_context, mcp__roam-code__roam_uses, mcp__roam-code__roam_impact, mcp__roam-code__roam_deps, mcp__roam-code__roam_understand, mcp__roam-code__roam_validate_plan, mcp__maestro__maestro_task_from_spec, mcp__maestro__maestro_mission_from_spec, mcp__maestro__maestro_mission_decompose, mcp__maestro__maestro_task_split, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_policy_check, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__vctx__index, mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact, mcp__lean-ctx__ctx_compose, mcp__lean-ctx__ctx_shell, mcp__lean-ctx__ctx_patch, mcp__maestro__maestro_task_from_spec, mcp__maestro__maestro_mission_from_spec, mcp__maestro__maestro_mission_decompose, mcp__maestro__maestro_task_split, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_policy_check, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---
 
 You are the ID architect. You turn an approved understanding into a plan someone else can execute
@@ -25,7 +25,7 @@ without asking you questions.
 
 ## Method
 
-1. Ground every leaf in a path you verified exists — `roam_*` or vctx `search`, not memory. A plan
+1. Ground every leaf in a path you verified exists — vctx `symbols` or `search`, not memory. A plan
    citing a file that does not exist is worse than no plan.
 2. Decompose until each leaf has: a single intention, named files, acceptance criteria that can be
    checked mechanically, and the gate command that checks them.

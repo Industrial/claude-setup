@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Claude Code port of the former Cursor hooks block-native-*.sh and .hermes/hooks/block-native-tools.sh.
-# ROUTES (advises) native file/web tools toward the MCP servers (lean-ctx,
-# roam-code, searxng). It no longer DENIES them.
+# ROUTES (advises) native file/web tools toward the MCP servers (vctx, lean-ctx,
+# searxng). It no longer DENIES them.
 #
 # Wire protocol:
 #   stdin  : {"hook_event_name":"PreToolUse","tool_name":"<name>","tool_input":{...}}
@@ -61,7 +61,7 @@ case "$tool_name" in
         advise "${PREFER}vctx read (mcp__vctx__read) checks the credential policy and audits the read. Modes: full (default; an unchanged file re-read whole answers in one line, fresh=true resends), lines:N-M (numbered range), signatures (outline).${FALLBACK}"
         ;;
     Grep)
-        advise "${PREFER}vctx search (mcp__vctx__search) checks the credential policy and caps the result. For directory listings use mcp__vctx__tree or mcp__vctx__glob; for symbol or meaning-based exploration use roam-code (roam_search_symbol, roam_context, roam_uses, roam_explore).${FALLBACK}"
+        advise "${PREFER}vctx search (mcp__vctx__search) checks the credential policy and caps the result. For directory listings use mcp__vctx__tree or mcp__vctx__glob; for definitions, callers and what a change reaches use the code index (mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact).${FALLBACK}"
         ;;
     WebSearch)
         advise "${PREFER}searxng_web_search (local SearXNG at http://localhost:4001) keeps web results local.${FALLBACK}"

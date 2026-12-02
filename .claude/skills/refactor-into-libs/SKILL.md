@@ -46,7 +46,7 @@ already has 25+ `libs/*` packages (`authentication`, `base`, `blob-storage`,
 `models`, `rule-engine`, `schemas`, `subject-model`, `theme`,
 `typescript-configuration`, `ui`, …). Before scaffolding a new one:
 
-1. `ctx_search` / `roam_search_symbol` for the domain concept across
+1. vctx `search` / `symbols` for the domain concept across
    `libs/*` — does an existing package already own this concern (schema
    types → `@acme/schemas`, Effect infra → the `effect-*` family,
    MikroORM entities → `@acme/models`, generic non-Effect helpers →
