@@ -1,26 +1,33 @@
 # Agent tooling — forced routing
 
-Three MCP servers are mandatory here, and they split the work cleanly:
-**roam-code understands code, vctx reads and searches, lean-ctx runs shells and
-writes.** Full rules in `rules/roam-code.md`, `rules/vctx.md` and
-`rules/lean-ctx.md`; the short form follows.
+Two MCP servers are mandatory here, and they split the work cleanly:
+**vctx understands, reads and searches code; lean-ctx runs shells and
+writes.** Full rules in `rules/vctx.md` and `rules/lean-ctx.md`; the short form
+follows. roam-code is **retired and denied** in `settings.json`
+(Industrial/nixos-dotfiles#661): vctx's code index took its place.
 
-## Understanding code → roam-code (NOT optional)
+## Understanding code → vctx's code index (NOT optional)
 
 | ALWAYS USE | NEVER USE | Why |
 |------------|-----------|-----|
-| `roam_context(...)` **first** | a chain of greps and reads | One call replaces 5–10; this is the orient step |
-| `roam_search_symbol(name)` | `grep "fn name"` | The symbol, not every line naming it |
-| `roam_uses(sym)` / `roam_deps` / `roam_trace` | reading imports by hand | The call graph is already built |
-| `roam_impact(path)` / `roam_affected_tests(path)` | guessing the blast radius | What a change reaches, and what covers it |
-| `roam_understand(topic)` / `roam_explore` | reading a subsystem file by file | Synthesised over the index |
+| `mcp__vctx__symbols(query)` | `grep "fn name"` / `roam_search_symbol` | Definitions by name, not every line naming it |
+| `mcp__vctx__uses(name)` | a recursive grep / `roam_uses` | Who calls it: each use with the definition it sits in |
+| `mcp__vctx__deps(path)` | reading imports by hand / `roam_deps` | What a file imports, and what imports it |
+| `mcp__vctx__impact(path)` | guessing the blast radius / `roam_impact` | Every file a change reaches, by distance |
+| `mcp__vctx__index()` | answering from an old index | Brings the index up to date (incremental) |
 
-**No language server.** roam-code's index is its own SQLite file — megabytes,
-not gigabytes. `rust-analyzer-lsp` is disabled and serena is removed, because
-three stray rust-analyzer instances cost 4.8 GB and helped OOM a 61 GB box. If
-you want a language server, you want `roam_search_symbol`.
+**The index refuses to answer when stale.** Every query first compares it with
+the work tree; if any file changed since it was built, the answer is a refusal
+naming the files, and the fix is one `mcp__vctx__index` call (only changed files
+are parsed again). Pass `stale: true` only when an approximate answer is really
+what you want. Every answer starts with the index's age.
 
-Start every code question with `roam_context`. Never with a grep.
+**No language server.** The index is a file under `~/.cache/vctx`, not a
+process. `rust-analyzer-lsp` is disabled and serena is removed, because three
+stray rust-analyzer instances cost 4.8 GB and helped OOM a 61 GB box. If you
+want a language server, you want `mcp__vctx__symbols`.
+
+Start a code question with `symbols` or `uses`. Never with a grep.
 
 ## Reading, searching and listing files → vctx (NOT optional)
 

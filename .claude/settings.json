@@ -132,30 +132,28 @@
   },
   "permissions": {
     "//allow": [
-      "Native Read/Grep are routed (advisory) to vctx for reads, searches and listings and to",
-      "roam-code for code questions. A denied native tool plus an unapproved replacement is a",
-      "session that cannot read anything at all, so the replacements are pre-approved here.",
-      "The split mirrors the native permission model rather than widening it: read-class tools",
-      "are allowed the way native Read and Grep are, while the write and execute class",
-      "(ctx_patch, ctx_shell) is deliberately absent and still prompts, the way native Edit,",
-      "Write and Bash do."
+      "Native Read/Grep are routed (advisory) to vctx for reads, searches and listings, and to",
+      "vctx's code index (index, symbols, uses, deps, impact) for code questions. A denied native",
+      "tool plus an unapproved replacement is a session that cannot read anything at all, so the",
+      "replacements are pre-approved here. The split mirrors the native permission model rather",
+      "than widening it: read-class tools are allowed the way native Read and Grep are (vctx's",
+      "index tool writes only its own store under ~/.cache/vctx), while the write and execute",
+      "class (ctx_patch, ctx_shell) is deliberately absent and still prompts, the way native",
+      "Edit, Write and Bash do."
     ],
     "allow": [
       "mcp__vctx__read",
       "mcp__vctx__search",
       "mcp__vctx__tree",
       "mcp__vctx__glob",
+      "mcp__vctx__index",
+      "mcp__vctx__symbols",
+      "mcp__vctx__uses",
+      "mcp__vctx__deps",
+      "mcp__vctx__impact",
       "mcp__lean-ctx__ctx_compose",
       "mcp__lean-ctx__ctx_callgraph",
       "mcp__lean-ctx__ctx_expand",
-      "mcp__roam-code__roam_search_symbol",
-      "mcp__roam-code__roam_context",
-      "mcp__roam-code__roam_uses",
-      "mcp__roam-code__roam_deps",
-      "mcp__roam-code__roam_explore",
-      "mcp__roam-code__roam_trace",
-      "mcp__roam-code__roam_understand",
-      "mcp__roam-code__roam_diff",
       "mcp__searxng__searxng_web_search",
       "mcp__searxng__web_url_read",
       "mcp__context7__resolve-library-id",
@@ -228,7 +226,8 @@
       "mcp__lean-ctx__ctx_read",
       "mcp__lean-ctx__ctx_search",
       "mcp__lean-ctx__ctx_tree",
-      "mcp__lean-ctx__ctx_glob"
+      "mcp__lean-ctx__ctx_glob",
+      "mcp__roam-code"
     ],
     "//deny": [
       "Credential locations (claude-setup #5). The Read(...) rules are generated from",
@@ -238,7 +237,12 @@
       "(lean-ctx, roam-code, git, fetch), whose arguments permission rules cannot see.",
       "Retired (Industrial/nixos-dotfiles#355): lean-ctx's ctx_read, ctx_search, ctx_tree and",
       "ctx_glob are denied because vctx (mcp__vctx__read/search/tree/glob) took them over. The",
-      "way back is reverting the claude-setup commit that added these four rules."
+      "way back is reverting the claude-setup commit that added these four rules.",
+      "Retired (Industrial/nixos-dotfiles#661): every roam-code tool is denied because vctx's code",
+      "index (mcp__vctx__index/symbols/uses/deps/impact) took code questions over, and refuses to",
+      "answer from a stale index where roam answered from one 2,300 hours old. The way back is",
+      "reverting the claude-setup commit that added this rule (it also restores roam-code in",
+      "mcp.json, the allow list and the routing)."
     ]
   },
   "skillOverrides": {

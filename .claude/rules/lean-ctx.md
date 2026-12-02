@@ -75,8 +75,8 @@ Notes that save a round trip:
 lean-ctx moves bytes. It does not understand code.
 
 - **Understanding code** — which file, who calls it, what a change breaks — is
-  roam-code's, and is forced by `rules/roam-code.md`. Orient with
-  `roam_context` *before* reading anything.
+  vctx's code index (`rules/vctx.md`): `mcp__vctx__symbols`, `uses`, `deps`,
+  `impact`. roam-code is retired (Industrial/nixos-dotfiles#661).
 - **Reading, searching and listing** those files is vctx's (`rules/vctx.md`).
 - **Editing** them and **running shell commands** is lean-ctx's, per this rule.
 - **Third-party library APIs** are context7's `query-docs`.

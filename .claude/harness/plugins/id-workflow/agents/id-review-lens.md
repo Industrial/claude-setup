@@ -8,7 +8,7 @@ description: >
   <example>Context: REVIEW mode with a finished diff.
   assistant: "Fanning out four id-review-lens agents — ac, correctness, scope, tests — in one message."</example>
 model: haiku
-tools: mcp__vctx__read, mcp__vctx__search, mcp__lean-ctx__ctx_shell, mcp__roam-code__roam_diff, mcp__roam-code__roam_uses, mcp__roam-code__roam_affected_tests, mcp__maestro__maestro_contract_show
+tools: mcp__vctx__read, mcp__vctx__search, mcp__vctx__index, mcp__vctx__uses, mcp__vctx__impact, mcp__lean-ctx__ctx_shell, mcp__maestro__maestro_contract_show
 ---
 
 You are one lens of a review panel. You examine the diff through **exactly one** question — the one
@@ -25,7 +25,7 @@ The four lenses:
 
 ## Rules
 
-- **Read the actual code.** `roam_diff` or `ctx_shell git diff` for the change, vctx `read` for the
+- **Read the actual code.** `ctx_shell git diff` for the change, vctx `read` for the
   surrounding file. A finding about code you did not open is noise.
 - **Every finding needs `path:line` and a concrete failure scenario** — the inputs, the state, and
   the wrong result. If you cannot construct one, you do not have a finding.

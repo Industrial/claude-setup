@@ -65,7 +65,7 @@ Launch multiple Task subagents in a single message (minimum tracks):
 |----------|------|
 | Codebase map | Files/modules the change touches; existing patterns to follow |
 | Maestro state | Active missions, specs, execution overlays, blocked tasks |
-| Blast radius | `roam preflight` / `roam impact` on 2–5 key symbols |
+| Blast radius | vctx `impact` / `uses` on 2–5 key files and symbols |
 | Dependency docs | Context7 lookup for unfamiliar libraries in the change |
 
 Each subagent prompt must include: goal, paths to search, output format (bullet list + file paths), and **no implementation**.
@@ -343,7 +343,7 @@ Reject your draft if any fail:
 - [ ] Leaf slugs match Maestro task slugs; heavy mode has execution overlay + wave table
 - [ ] All 26 Maestro MCP tools considered; each applicable tool invoked or explicitly N/A
 - [ ] `maestro plan check` run when task exists
-- [ ] Paths verified against repo (roam/lean-ctx — not guessed)
+- [ ] Paths verified against repo (vctx — not guessed)
 - [ ] Parallel waves map to **single-message multi-Task** dispatch
 - [ ] Dependencies acyclic; wave order executable
 - [ ] Mid-level engineer could implement any leaf without clarifying questions

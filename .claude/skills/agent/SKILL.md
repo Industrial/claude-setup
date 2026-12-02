@@ -23,7 +23,7 @@ Select the appropriate agent role for your current task. This determines which t
 
 ### Researcher
 - Modes: ORIENT support, RESEARCH, debate-only
-- Tools: read/search/roam/lean-ctx/Context7/searxng. **No edits, no commits.**
+- Tools: vctx (read, search, code index)/Context7/searxng. **No edits, no commits.**
 - Output: sharp observations, ranked hypotheses, disproofs, file paths
 - Hand off to architect when enough context to plan
 

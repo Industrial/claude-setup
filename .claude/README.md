@@ -65,7 +65,6 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 |---|---|---|---|
 | vctx | `vctx mcp` | `rust/tools/vctx` (our own, Voltaic + id_effect), installed by `features/ai/vctx` | Built from the flake's source and its `Cargo.lock` |
 | lean-ctx | `lean-ctx` | `features/ai/lean-ctx/package.nix` | Fixed hash in `package.nix`; bump the version and hash there |
-| roam-code | `roam mcp` | `features/ai/roam-code/package.nix` | Fixed hash in `package.nix` |
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
@@ -88,6 +87,22 @@ below checks its arguments too.
 - **Rollback, the only one:** revert the commit that made this take-over (it restores the
   allow rules and the lean-ctx routing). `test-hooks.sh` checks the take-over holds.
 
+### vctx's code index takes over from roam-code (Industrial/nixos-dotfiles#661)
+
+`vctx` also serves `index` (build or refresh, incremental), `symbols`, `uses` (callers),
+`deps` and `impact` over a code index of the work tree: Rust, Voltaic, Nix, Python, Lua, shell
+and `.toc` manifests. Before every answer it compares the index with the work tree and
+**refuses** a stale one (naming the changed files) unless the call passes `stale=true`; every
+answer carries the index age. roam-code answered from an index found 2,300 hours old.
+
+- `settings.json` pre-approves the five tools and **denies** `mcp__roam-code` (every roam tool);
+  `mcp.json` no longer declares roam-code; `CLAUDE.md`, `rules/vctx.md` (which absorbed
+  `rules/roam-code.md`), the id-workflow hooks and the five `id-*` agents route code questions
+  to vctx.
+- **Rollback, the only one:** revert the commit that made this take-over (it restores roam-code
+  in `mcp.json`, its allow rules, `rules/roam-code.md` and the routing; the `roam` binary is
+  brought back by nixos-dotfiles' claude-code option). `test-hooks.sh` checks the take-over holds.
+
 Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
 registered on any host. Projects that use them declare them in their own `.mcp.json`.
 
@@ -109,7 +124,7 @@ them (git deletes the formerly tracked cache files on that update), run:
 `id-workflow` installs from the local `industrial` marketplace (`.claude/harness`), with no network.
 
 **Language servers are off** (`pyright-lsp`, `typescript-lsp` and `rust-analyzer-lsp` are all
-`false`), in line with `CLAUDE.md`'s "no language server": code understanding is roam-code's.
+`false`), in line with `CLAUDE.md`'s "no language server": code understanding is vctx's code index.
 To bring one back for a project, flip its `enabledPlugins` key to `true`.
 
 ## Design premise
@@ -124,7 +139,7 @@ pack itself, unforked, from `.cursor/commands/id-workflow/`.
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
-| `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to vctx, roam-code, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
+| `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to vctx, lean-ctx, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
 | `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable), routes shell to `ctx_shell`, requires `devenv shell --` when the routing hatch is open | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |

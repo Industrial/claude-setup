@@ -17,7 +17,7 @@ Use the **id-architect** subagent for the plan body. Where the design space is g
 two or three id-architect subagents on different framings in parallel and pick the winner on the
 merits, grafting the best pieces of the runners-up — cheaper than iterating one plan five times.
 
-Ground every leaf in real paths verified with `roam_*` / `ctx_search`. A plan citing a file that does
+Ground every leaf in real paths verified with vctx `symbols` / `search`. A plan citing a file that does
 not exist is the failure mode this mode exists to prevent.
 
 ## Materialize per lane

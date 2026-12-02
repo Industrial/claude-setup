@@ -10,18 +10,18 @@ description: |
 
 | Priority | Server      | Purpose                      |
 |----------|-------------|------------------------------|
-| 1        | roam-code   | Codebase navigation and understanding — **always first** |
+| 1        | vctx        | Code understanding (symbols, uses, deps, impact) and reads — **always first** |
 | 2        | lean-ctx    | File reads and **all file writes** (`ctx_patch`) |
 | 3        | context7    | Library docs lookup          |
 | 4        | searxng     | Web search via self-hosted SearXNG |
 
 Serena was priority 4 ("semantic code editing") and is **removed**: its write
 ops are `ctx_patch`'s now, and its two rust-analyzer instances cost 1.6 GB for
-navigation roam-code does from a SQLite index.
+navigation vctx's code index does from a file (roam-code, which did it before, is retired: nixos-dotfiles#661).
 
 ## CLI Tools vs MCP Servers
 
-**MCP servers** register in `~/.hermes/config.yaml` under `mcp_servers` and run as long-lived daemon clients. Examples: `lean-ctx`, `roam-code`, `context7`, `searxng`.
+**MCP servers** register in `~/.hermes/config.yaml` under `mcp_servers` and run as long-lived daemon clients. Examples: `vctx`, `lean-ctx`, `context7`, `searxng`.
 
 **CLI tools** (e.g. `cargo`, `pytest`) are invoked per-task via `terminal()` — they have NO entry in `mcp_servers` regardless of capability.
 
@@ -39,11 +39,11 @@ Quick diagnosis table:
 | Entry in `mcp_servers` config | ✅ | ❌ |
 | Long-running daemon | ✅ | ❌ |
 | Exposes protocol tools | ✅ | ❌ |
-| Examples | `roam-code`, `lean-ctx`, `context7` | `cargo` |
+| Examples | `vctx`, `lean-ctx`, `context7` | `cargo` |
 
 ## Usage Rules
-- **Understand with roam-code before touching anything.** `roam_context` is
-  the orient step; `roam_preflight` before a structural edit. Never a grep.
+- **Understand with vctx's code index before touching anything.** `symbols` / `uses` are
+  the orient step; `impact` before a structural edit. Never a grep. A stale index is refused: run `index`.
 - **Write with lean-ctx's `ctx_patch`, never a native `Edit`/`Write`.**
   `op="replace_unique"` needs no prior read; `op="create"` makes a new file;
   `ops: [...]` batches across files atomically.
@@ -51,7 +51,7 @@ Quick diagnosis table:
   only for files you are about to edit.
 - Use **context7** when the task involves third‑party library APIs.
 - Use **searxng** for web search tasks when available.
-- **No language server.** `rust-analyzer-lsp` is disabled; roam-code's index
+- **No language server.** `rust-analyzer-lsp` is disabled; vctx's code index
   answers the same questions for megabytes instead of gigabytes.
 
 ## Adding a New MCP Server to Hermes

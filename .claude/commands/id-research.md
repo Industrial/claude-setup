@@ -12,8 +12,8 @@ Read: `<id-pack>/modes/research.md`, then `PROTOCOL.md` rails 1–5.
 ## How to run it here
 
 Recon through the MCP layer, not `cat`/`grep`: `ctx_compose` first to orient, then `ctx_read`
-(`signatures`/`map` for context, `full` only for files you will edit), `ctx_search`, `roam_*` for
-symbols and call graphs, `context7` for library docs, `searxng` for the open web.
+(`signatures`/`map` for context, `full` only for files you will edit), vctx `search`, vctx `symbols` / `uses` / `deps` / `impact` for
+definitions, callers and blast radius, `context7` for library docs, `searxng` for the open web.
 
 Fan out **id-researcher** subagents in parallel when the question has separable strands — one per
 subsystem, one per hypothesis. They are read-only, so parallelism here is free of write races. Give

@@ -1,6 +1,7 @@
-# vctx — reading, searching and listing files
+# vctx — reading, searching, listing and understanding code
 
-CRITICAL: read, search and list files through vctx. This is NOT optional.
+CRITICAL: read, search and list files through vctx, and ask its code index
+who calls what and what a change reaches. This is NOT optional.
 
 vctx is our own MCP server (Industrial/nixos-dotfiles `rust/tools/vctx`, issue
 #355), Voltaic + id_effect, installed on every host with `profiles.ai` by
@@ -39,6 +40,35 @@ Text comes back exactly as it is on disk, so it can be quoted in a `ctx_patch`
 - `glob`: `pattern` (`*.rs` matches names anywhere, `src/**/*.rs` paths), `path`,
   `hidden`.
 
+## The code index: symbols, uses, deps, impact
+
+vctx also understands code (Industrial/nixos-dotfiles#661). It replaces
+roam-code, which `settings.json` now **denies** (`mcp__roam-code`).
+
+| MUST USE | NEVER USE | Why |
+|----------|-----------|-----|
+| `mcp__vctx__symbols(query, kind?)` | `grep "fn name"` / `roam_search_symbol` | Definitions: exact, then prefix, then substring |
+| `mcp__vctx__uses(name)` | a recursive grep / `roam_uses` | Each use with the definition it sits in: the callers |
+| `mcp__vctx__deps(path)` | reading imports by hand / `roam_deps` | Imports and importers of a file or directory |
+| `mcp__vctx__impact(path)` | guessing the blast radius / `roam_impact` | Every file a change reaches through imports, by distance, and the users of the names only it defines |
+| `mcp__vctx__index()` | — | Builds or refreshes the index; incremental |
+
+Languages: Rust, Voltaic, Nix, Python, Lua, shell (`.sh`, `.bash`, scripts
+under `bin/`), and WoW `.toc` manifests. Lexical, not a compiler: a use is the
+name spelled out, so a name defined in several places is flagged as such.
+
+**A stale index is refused, not answered from.** The index covers the git work
+tree around the session's directory. Before every answer, the work tree is
+walked again and compared with it (size and mtime, then the content hash): a
+file added, removed or changed makes the query a refusal that names the files.
+Call `mcp__vctx__index` and ask again; it parses only what changed (a cold index
+of ~/.dotfiles takes about a second). `stale: true` answers from the old index
+anyway, and says so. Every answer starts with the index's age. A commit changes
+no file, so it needs no rebuild.
+
+The walk is the same policy walk as `search`: denied paths are never indexed,
+and the paths held back are audited. The store lives in `~/.cache/vctx/index`.
+
 ## The policy
 
 Every path, as spelled and as it really is (symlinks followed), goes through one
@@ -48,16 +78,20 @@ shrinkable) by `~/.config/vctx/policy.json`, and allowed roots (home, the store,
 refused path is never opened; walks skip denied entries and say how many they
 held back. Every call writes one audit line (tool, decision, paths — never
 contents) to `~/.local/state/vctx/audit.jsonl`. vctx has no tool that runs a
-command, writes a file or opens a connection.
+command or opens a connection, and writes nothing but its own index store.
 
 A refusal is final: do not retry the same path through another tool. If a task
 truly needs a credential, stop and ask the user.
 
 ## Way back
 
-The single rollback is reverting the claude-setup commit that made vctx the
-default: it restores lean-ctx's read tools to the allow list and this routing to
-`rules/lean-ctx.md`.
+Each take-over has one rollback: reverting the claude-setup commit that made it.
+Reverting the read take-over restores lean-ctx's read tools to the allow list
+and that routing to `rules/lean-ctx.md`; reverting the code-index take-over
+(#661) restores roam-code in `mcp.json`, its allow rules, `rules/roam-code.md`
+and its routing.
 
 REMINDER: Reads are `mcp__vctx__read`. Searches are `mcp__vctx__search`.
-Listings are `mcp__vctx__tree` / `mcp__vctx__glob`.
+Listings are `mcp__vctx__tree` / `mcp__vctx__glob`. Code questions are
+`mcp__vctx__symbols` / `uses` / `deps` / `impact`; a stale index wants
+`mcp__vctx__index`.

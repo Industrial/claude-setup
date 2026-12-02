@@ -61,7 +61,7 @@ Build a **coverage map**:
 | `nextjs/` | … | … |
 | … | … | … |
 
-Use **roam** or **lean-ctx** when the conversation touched code: `roam context <symbol>`, `ctx_read mode=map` on relevant feature folders.
+Use **vctx** when the conversation touched code: `symbols` / `uses` for a symbol, `read mode=signatures` on relevant feature folders.
 
 ---
 
@@ -144,7 +144,7 @@ For each gap marked extend or new, research **before** writing prose.
 
 | Source | When |
 |--------|------|
-| **This repo** | `ctx_read`, `roam preflight`, `roam context`, read canonical implementations |
+| **This repo** | vctx `read`, `impact`, `uses`, read canonical implementations |
 | **Context7 MCP** | `resolve-library-id` → `query-docs` for framework/library APIs |
 | **searxng MCP** | Official docs, release notes, authoritative blog posts when Context7 is thin |
 | **Conversation artifacts** | Commands run, diffs, error messages — extract exact flags and paths |
@@ -239,7 +239,7 @@ color: purple
 - Effect.ts skills: Layer-based testing, no `vi.mock` for Effect services
 - Auth: prefer `logto/` skills over generic `clerk-nextjs-skills` / `authjs-skills` for this repo
 - Task tracking: reference Maestro (`maestro` / `.maestro/`), not markdown TODO lists
-- Navigation: mention `roam` commands where blast-radius matters
+- Navigation: mention vctx `impact` / `uses` where blast radius matters
 
 ---
 
