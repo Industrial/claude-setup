@@ -1,7 +1,7 @@
 # The id-workflow plugin's hook suite (claude-setup #8). It ran only by hand, and rotted to
 # "failed 5" before anyone noticed; running it on every PR keeps it honest.
 #
-# The suite needs only bash, git and jq (all on the runner image). It is hermetic: the
+# The suite needs bash, git and jq (all on the runner image) and vctx (built below). It is hermetic: the
 # stop-gate tests drive a throwaway fixture repo with a stub bun, and hooks whose tools are
 # absent (treefmt, lean-ctx) fail open, which is what the suite asserts.
 name: hook-tests
@@ -17,10 +17,27 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The credential hook is vctx's (nixos-dotfiles rust/tools/vctx, #660): the suite runs
+      # settings.json's hook command against it. Pinned to a nixos-dotfiles commit; bump
+      # VCTX_REV with every vctx change the hook or its policy depends on.
+      - name: vctx (pinned)
+        env:
+          VCTX_REV: 71af3e192472fd2c51211d2cbaaa81d66267fa28
+        # Only the crate, at the pinned commit: `cargo install --git` would also fetch the
+        # repository's submodules, some of which are private.
+        run: |
+          src="$RUNNER_TEMP/nixos-dotfiles"
+          git init -q "$src"
+          git -C "$src" sparse-checkout set rust/tools/vctx
+          git -C "$src" fetch -q --depth 1 https://github.com/Industrial/nixos-dotfiles.git "$VCTX_REV"
+          git -C "$src" -c advice.detachedHead=false checkout -q FETCH_HEAD
+          cargo install --locked --root "$RUNNER_TEMP/vctx" --path "$src/rust/tools/vctx"
+          echo "$RUNNER_TEMP/vctx/bin" >>"$GITHUB_PATH"
       - name: Tool versions
         run: |
           bash --version | head -n 1
           git --version
           jq --version
+          vctx --version
       - name: test-hooks.sh
         run: bash .claude/harness/plugins/id-workflow/hooks/test-hooks.sh
