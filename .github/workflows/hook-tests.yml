@@ -22,7 +22,7 @@ jobs:
       # VCTX_REV with every vctx change the hook or its policy depends on.
       - name: vctx (pinned)
         env:
-          VCTX_REV: 71af3e192472fd2c51211d2cbaaa81d66267fa28
+          VCTX_REV: e0ab3a475ffeacc7222931ec0987bf6b397df406
         # Only the crate, at the pinned commit: `cargo install --git` would also fetch the
         # repository's submodules, some of which are private.
         run: |
