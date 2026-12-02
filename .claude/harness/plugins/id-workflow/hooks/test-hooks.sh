@@ -503,6 +503,26 @@ expect deny  "$(cred mcp__lean-ctx__ctx_read '{"path":"src/innocent.txt"}')"    
 expect deny  "$(cred mcp__lean-ctx__ctx_search "{\"pattern\":\"oauth_token\",\"path\":\"$cred_home\"}")" "search rooted at ~ walks into ~/.ssh"
 expect deny  "$(cred Bash "{\"command\":\"grep -rn oauth_token $cred_home/.config\"}")"      "Bash grep -r rooted above ~/.config/gh"
 expect deny  "$(cred mcp__lean-ctx__ctx_read '[1,2]')"                                       "unparseable MCP input fails closed"
+# nixos-dotfiles #764: a payload no call can be read from is refused, never allowed.
+cred_raw() {   # cred_raw <raw stdin> -> allow|deny, the payload sent exactly as given
+    local out status
+    out="$(cd "$cred_repo" && printf '%s' "$1" | env -u VCTX_POLICY -u VCTX_AUDIT -u XDG_CONFIG_HOME -u XDG_STATE_HOME \
+        HOME="$cred_home" PATH="$vctx_dir:$PATH" "$BASH" -c "$cred_cmdline" 2>/dev/null)"
+    status=$?
+    if [ "$status" = 2 ]; then
+        echo "deny"
+    elif [ -z "$out" ]; then
+        echo "allow"
+    else
+        printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "malformed"'
+    fi
+}
+expect deny  "$(cred_raw 'not json')"                                                        "#764: a payload that is not JSON fails closed"
+expect deny  "$(cred_raw '')"                                                                "#764: an empty payload fails closed"
+expect deny  "$(cred_raw '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"comm')" "#764: a truncated payload fails closed"
+expect deny  "$(cred_raw "$(jq -nc --arg cwd "$cred_repo" '{hook_event_name:"PreToolUse", cwd:$cwd, tool_input:{command:"ls"}}')")" "#764: a payload with no tool_name fails closed"
+expect deny  "$(cred_raw "$(jq -nc --arg cwd "$cred_repo" '{hook_event_name:"PreToolUse", tool_name:"", cwd:$cwd, tool_input:{command:"ls"}}')")" "#764: an empty tool_name fails closed"
+expect allow "$(cred_raw "$(jq -nc --arg cwd "$cred_repo" '{hook_event_name:"PreToolUse", tool_name:"Bash", cwd:$cwd, tool_input:{command:"ls"}}')")" "#764: the same payload, well-formed, is allowed"
 echo '{"allow": ["~/.ssh/**"]}' >"$gate_fx/broken-policy.json"
 expect deny  "$(CRED_POLICY="$gate_fx/broken-policy.json" cred mcp__lean-ctx__ctx_read '{"path":"src/main.rs"}')" "a broken vctx policy file fails closed"
 expect deny  "$(CRED_PATH=/nonexistent cred mcp__vctx__read '{"path":"src/main.rs"}')"      "vctx missing from PATH fails closed"
