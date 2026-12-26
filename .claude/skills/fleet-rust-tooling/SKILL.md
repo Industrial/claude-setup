@@ -7,7 +7,7 @@ description: >-
   into features/cli + profiles, and assay/id_effect testing of Rust tools in
   the .dotfiles fleet.
 tags: []
-related_skills: [nixos-managing, nixos-fleet-management]
+related_skills: []
 ---
 
 # Fleet Rust Tooling
@@ -107,11 +107,11 @@ genuinely builds on `Effect` while also using the assay crates, migrate
   bump on every upgrade — `id_effect_macro`/`id_effect_proc_macro` sat unused in
   nix-hash for months. Grep before you pin.
 - `pkgs.writers.writePython3` enforces pycodestyle at BUILD time — nontrivial
-  embedded logic is safer as Rust (see nixos-managing pitfalls).
+  embedded logic is safer as Rust.
 - `rust/tools/nix-hash/default.nix` is a `writeShellApplication` that calls
   `cargo build` at runtime, NOT `buildRustPackage` — so lockfile changes need no
   vendor-hash update there. Do not "fix" this by assuming a `cargoHash`.
-- Releases follow devops/release-engineering; bump consumers in the same change.
+- Bump consumers in the same change as a release.
 - `/tmp` is a 2 GB tmpfs and devenv writes its activation script there. When it
   fills, `devenv shell` dies with `No space left on device`. Work around with
   `TMPDIR=<repo>/.tmp/devenv-tmp devenv shell -- …` rather than deleting another

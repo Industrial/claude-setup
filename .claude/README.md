@@ -25,7 +25,7 @@ harness/
 settings.json                      permissions, statusline, plugin declaration, skillOverrides
 mcp.json                           the six MCP servers, all Nix-installed binaries (see "MCP servers")
 commands/                          only what has no skill of the same name (/mcp-debug)
-skills/                            every skill, one tree, 230 of them
+skills/                            every skill, one tree, 48 of them
 skills.manifest                    which of them carry a description in the roster
 ```
 
@@ -212,7 +212,7 @@ of a skill: it would never run.
 
 ## Skills
 
-Every skill is here as real content — 230 of them in **one tree**, `skills/`, vendored from four
+Every skill is here as real content — 48 of them in **one tree**, `skills/`, vendored from four
 sources. None are symlinks and none need `.cursor/` or `.hermes/` to be present.
 
 Nothing moves. There is no `skill-library/` directory and no sync script. Both existed to
@@ -233,13 +233,17 @@ has never existed in this payload, and 90 short descriptions fit where 81 long o
 Membership is a **flag, not a location**:
 
 - **On the roster** — named in `skills.manifest`. Description loaded at session start,
-  auto-invocable. 48 entries.
+  auto-invocable. 9 entries.
 - **Off the roster** — `"user-invocable-only"` in `settings.json` under `skillOverrides`. Still
   installed, still `/name`-invocable, still readable by path; it simply does not spend roster
-  budget. 181 entries. The `skill-library` skill explains how to search the tree.
+  budget. 38 entries. Search the tree with `grep -l -i <topic> .claude/skills/*/SKILL.md`.
 - **Deleted** — 33 skills that taught general software craft the model already performs natively:
   commit conventions, rebase and merge resolution, ADR format, clean/hexagonal architecture, DDD
   theory, generic React and Playwright guidance, design taste. See `skills.manifest` for the bar.
+  On 2026-12-26 a further 178 went: every skill no transcript on disk (2026-11-20 onwards, 1,045
+  transcripts) had invoked, by Skill tool or slash command, except the `id-*` and `maestro*` rails
+  and the three practices added that day. Git history has them; restore one with
+  `git checkout <commit>^ -- .claude/skills/<name>` and give it a manifest or override entry.
 
 **Identity is the directory name, not the frontmatter `name:`.** 28 skills disagree between the
 two — `dev-caches-cleanup` declares `linux-dev-caches-cleanup`, the `id-effect-*` family declares
@@ -250,9 +254,8 @@ Promote by adding the directory name to `skills.manifest` and deleting its `skil
 entry; demote by the reverse. Both files, every time — that pairing is the only invariant, and
 nothing on disk changes either way.
 
-`skills/skill-library/SKILL.md` deliberately carries **no generated list**. An embedded index
-goes stale the moment a skill is added or renamed, and there is no longer a script to rebuild it;
-it teaches reading the tree instead, which is always correct.
+No file carries a generated list of skills. An embedded index goes stale the moment a skill is
+added or renamed; reading the tree is always correct.
 
 ## Vendoring, and the fork it creates
 
