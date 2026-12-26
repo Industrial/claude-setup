@@ -18,9 +18,7 @@ ${CLAUDE_PROJECT_DIR}/.claude/skills/<name>/SKILL.md
 ```
 
 `.claude` is a symlink to `.claude-setup/.claude`, a git submodule shared across
-repos. `~/.claude/skills/` holds only `lean-ctx` and the claude.ai `synced/`
-folder — it is **not** the library, and earlier versions of this file pointed
-there by mistake.
+repos. `~/.claude/skills/` is the same tree where `~/.claude` links to the checkout.
 
 Every skill is a real directory with a `SKILL.md`. Nothing needs installing,
 fetching, or moving. What varies is only how much of it reaches the model at
@@ -50,7 +48,7 @@ The budget is **characters, not entries**, and it is pinned in
 `.claude/settings.json` rather than inherited:
 
 ```json
-"env": { "SLASH_COMMAND_TOOL_CHAR_BUDGET": "30000" }
+"env": { "SLASH_COMMAND_TOOL_CHAR_BUDGET": "20000" }
 ```
 
 Pinned because the default scales with the model's context window, which silently

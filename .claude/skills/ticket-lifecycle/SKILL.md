@@ -104,15 +104,13 @@ only under `.tmp/` in the current checkout, so the write-path guard never fires.
 
 | Need | Use | Never |
 |---|---|---|
-| Run anything | `ctx_shell` | native `Bash` where it is hook-denied |
-| Read code | `ctx_read` / `ctx_search` / `ctx_compose` | native `Read` / `Grep` |
-| **Look at a screenshot** | **native `Read` on the `.png`/`.jpg`/`.pdf` path** | `ctx_read` — it has no vision path |
-| Write or edit a file | `ctx_patch` (`op=create` / `op=replace_unique`) | native `Write` / `Edit` where hook-denied |
-| Download an attachment | `ingest-ticket.sh` | inline `curl -o` in `ctx_shell` (guard-denied) |
+| Read code | vctx `symbols` / `uses` / `read` / `search` | a repo-wide grep |
+| **Look at a screenshot** | **native `Read` on the `.png`/`.jpg`/`.pdf` path** | vctx `read`: text only |
+| Write or edit a file | native `Edit` / `Write` | |
+| Download an attachment | `ingest-ticket.sh` | an inline `curl` |
 | Scratch files | `.tmp/` in the working tree | `/tmp/claude-*` (guard-denied) |
 
-`ctx_shell` refuses commands that write files, which is why the helpers are scripts: it will
-happily *run* a script that writes. Mode changes:
+Mode changes:
 `bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh set <MODE> --lane <lane>`.
 
 ### Worktrees are light: CI is the gate
@@ -212,7 +210,7 @@ only if the ticket edits a submodule. See "Worktrees are light" above.
 Writes `.tmp/tickets/<n>/`: `ticket.json`, `ticket.md` (body + every comment in order),
 `attachments.tsv` (provenance manifest), and every attachment on disk as `att-NN.<ext>`.
 
-1. `ctx_read` `ticket.md` — the whole conversation, not just the body. Tickets are often
+1. Read `ticket.md` — the whole conversation, not just the body. Tickets are often
    refined in the comments; the last comment usually carries the real requirement.
 2. Native-`Read` the attachments that carry signal — the ones the newest comments point at,
    and any the text refers to. Cap it around ten. An annotated screenshot's circle *is* the
@@ -230,7 +228,7 @@ sentence — *what the reporter will do to check you fixed it*.
 
 ### 2b Diagnose (RESEARCH)
 
-Read-only. `ctx_compose` first, then vctx `symbols` / `uses` / `impact` on the symbols
+Read-only. vctx `symbols` / `uses` / `impact` on the symbols
 the ticket implicates. Produce: the phenomenon, ranked hypotheses, the cheapest disproof for
 each, and the current behaviour of the code you believe is at fault — quoted, with
 `path:line`.
@@ -262,7 +260,7 @@ State the approval once:
 
 > Plan approved under `ticket-lifecycle` (invocation = human gate, PROTOCOL rail 3 single-pass).
 
-Implement contracted paths only via `ctx_patch`. Amend the contract if scope legitimately
+Implement contracted paths only. Amend the contract if scope legitimately
 grows; do not smuggle drive-by refactors past it. Execute **all** leaves: partial delivery is
 a stop condition, not a milestone. No local gates (rule 3).
 
@@ -318,8 +316,7 @@ link, first line) · **Diagnosis** in their vocabulary · **Change** — what no
 bash $S/watch-pr.sh <pr> --interval 30 --timeout-min 45
 ```
 
-Run it through `ctx_shell` with `run_in_background: true` and `timeout_ms: 3000000`, then poll
-with `background_action: "status"`. Only exit `0` continues.
+Run it with Bash and `run_in_background: true`; you are told when it exits. Only exit `0` continues.
 
 | Exit | Meaning | What you do |
 |---|---|---|
@@ -331,7 +328,7 @@ with `background_action: "status"`. Only exit `0` continues.
 | `5` | PR closed without merging | stop |
 
 **This watch is the quality gate.** Every lint, type, test and coverage failure surfaces here
-first, because nothing ran locally. On red, `ctx_search` the log for the failing assertion
+first, because nothing ran locally. On red, search the log for the failing assertion
 rather than reading it whole, and check whether the same check already fails on the base
 (`gh run list --repo "$BOARD_REPO" --branch "$BASE_BRANCH" --limit 5`): if it does, say so in
 the PR and do not chase it. **Three red rounds is the limit**, then stop, post what you know
@@ -457,8 +454,7 @@ Everything short of those: decide, state the assumption, keep going.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `gh: command not found` | outside the repo's dev environment | run through its wrapper from the main checkout, or `nix shell nixpkgs#gh --command …` |
-| Screenshot "unreadable" | you tried `ctx_read` on a `.png` | native `Read` — the routing hook allows image paths through on purpose |
-| `ctx_shell` refuses your download | write-doctrine guard hits `curl -o` and redirects | run `ingest-ticket.sh`; never inline the curl |
+| Screenshot "unreadable" | you used vctx `read` on a `.png` | native `Read` |
 | Write denied `[ID:<MODE>] blocks this write` | editing outside EXECUTE/SHIP | advance the mode; never shell around the ban |
 | PR opened against the wrong base | assumed GitHub's default branch | `--base "$BASE_BRANCH"`, always |
 | Entering the dev shell modified a file you never touched | a shell-entry hook ran a formatter over the tree | `git checkout -- <file>` before committing — unless the format check fails on the base too; then carry the fix as its own `style:` commit and say why |

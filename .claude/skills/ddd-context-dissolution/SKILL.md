@@ -296,19 +296,12 @@ the plan said domain (this moved ForwardRunner out of domain/ mid-execution).
   commit with 9 latent failures that the next pass had to confess and fix.
 - Longer module paths push `patch("…")` targets and imports past ruff's 100
   columns → hoist constants (`_PS = "long.module.path"`) in tests.
-- devenv ctx_shell sometimes swallows piped stdout → write output to
+- `devenv shell` sometimes swallows piped stdout → write output to
   `/tmp/x.log` inside the command, then `tail` the file.
 - For READ-ONLY inspection (ls/head/grep/wc/sed -n over absolute paths),
-  skip the devenv wrap entirely — plain ctx_shell returns the payload
+  skip the devenv wrap entirely — plain Bash returns the payload
   inline, while the wrap injects ~100 lines of SyncProject/prek noise that
   can push the real output out-of-band into the archive.
-- lean-ctx PERMANENTLY blocks `python -c "…"` inline interpreter code
-  ("Use a script file instead" — retrying is futile, same class as native
-  Shell denies; `bash -c "…"` inline scripts block identically — decompose
-  into plain single commands or write a script file). Workaround: write the snippet to /tmp via write_file, then
-  run it through the allowed path (`../.devenv/state/venv/bin/python
-  /tmp/snippet.py`) — proven for import smoke checks that pytest collection
-  can't answer (e.g. verifying a package re-export survives).
 - `git rm` refuses locally-modified files even when content matches what you
   wrote elsewhere — diff to confirm equivalence, then `git rm -f`.
 - Transient collection SyntaxErrors during pytest are usually the other
@@ -395,7 +388,7 @@ the plan said domain (this moved ForwardRunner out of domain/ mid-execution).
   error text before diagnosing your own code — a tooling exit 2 with no
   test output is the signature.
 - Maestro CLI is not on the devenv PATH; invoke it by absolute Nix store path
-  and `lean-ctx allow maestro` once if the shell allowlist blocks it. Full
+  . Full
   recipe: references/maestro-invocation.md.
 - Creating a contract package must complete the FAMILY MOVE in the same wave:
   b79a06b7 added services/runner/ for the RunnerService ABC and even moved the
@@ -477,15 +470,6 @@ the plan said domain (this moved ForwardRunner out of domain/ mid-execution).
   any interim path you wrote into consumers, fix consumer imports to the FINAL
   home in the same pass — a two-step interim path leaves ModuleNotFoundError
   once the context tree is git-rm'd.
-- ctx_shell auto-backgrounds any command passing the ~110s foreground cap and
-  returns only a job id — the command's output is NOT in that first result. Poll
-  with `background_action="status"` (may need two calls: "running" →
-  "completed"); the archived result is retrievable via ctx_expand on the printed
-  archive id. Repo-wide grep over this workspace exceeds the cap — prefer
-  search_files (rg-backed) or scope greps to subdirectories so commands stay
-  foreground. Also: devenv-shell preamble (SyncProject lines + prek hook install)
-  bloats every result — read the archived file directly with read_file at the
-  printed offset instead of expanding whole archives.
 - TEST FILES CAN BE IMPORTED BY OTHER TESTS: before git-mv'ing or deleting any
   `*_test.py`, grep for its module path across the tree — freqai_host's
   leakage_acceptance_test.py is imported by
@@ -555,12 +539,6 @@ the plan said domain (this moved ForwardRunner out of domain/ mid-execution).
   duplicate kwarg lines from blind re-runs only surfaced at collection as
   "duplicate argument". Same for test-suite merges: two sections defining `_cfg`
   collide silently; rename per section at merge time.
-- The lean-ctx tree/index can be STALE mid-campaign (it showed all six remaining
-  contexts as empty while search_files proved hundreds of live files under
-  python/andromeda/contexts/**). Never conclude a directory is empty from the
-  indexed tree alone — confirm with find/search_files on the real filesystem
-  before planning around it. Also note paths are repo-root-relative only below
-  `python/andromeda/` (`notebooks/...` does not exist in this checkout).
 - PARALLEL-EXISTENCE dissolution is a user-ordered variant (catalog, planned
   2026-08-23): instead of in-place git-mv waves, (1) CREATE the new code beside
   the untouched context — moves land as new homes + the new service class while
@@ -846,7 +824,7 @@ the plan said domain (this moved ForwardRunner out of domain/ mid-execution).
 
 - When inventorying a context for a dissolution plan, read the case log
   (references/dissolved-contexts.md)
-  full (head+tail via ctx_expand) — the inline preview truncates at ~80 matches;
+  full — the inline preview truncates at ~80 matches;
   then classify each module by its IMPORTS, not its name or folder: modules
   importing vendor SDKs (nautilus_trader) are ACL material even under an
   adapters/ subtree inside the context, class-bearing engine modules get

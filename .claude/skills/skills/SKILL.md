@@ -35,7 +35,7 @@ missing is the description that would have let you match it. So:
   described it. Scan the bare names too — they are in your roster, just silent.
 - When a name looks plausibly relevant but you cannot tell from the name alone,
   read its frontmatter before deciding:
-  `ctx_read("${CLAUDE_PROJECT_DIR}/.claude/skills/<name>/SKILL.md", mode="lines:1-14")`
+  `head -14 "${CLAUDE_PROJECT_DIR}/.claude/skills/<name>/SKILL.md"`
 - To search by topic rather than guess at names, invoke **`skill-library`**. That
   is its entire job, and it holds the current recipes.
 - `${CLAUDE_PROJECT_DIR}/.claude/skills.manifest` lists exactly which skills are

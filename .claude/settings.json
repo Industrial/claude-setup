@@ -24,122 +24,59 @@
     }
   },
   "hooks": {
-    "PostToolUse": [
-      {
-        "hooks": [
-          {
-            "command": "lean-ctx hook observe",
-            "type": "command"
-          }
-        ],
-        "matcher": ".*"
-      },
-      {
-        "hooks": [
-          {
-            "command": "/run/current-system/sw/bin/lean-ctx hook read-dedup",
-            "type": "command"
-          }
-        ],
-        "matcher": "Read"
-      }
-    ],
-    "PreCompact": [
-      {
-        "hooks": [
-          {
-            "command": "lean-ctx hook observe",
-            "type": "command"
-          }
-        ],
-        "matcher": ".*"
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Read|Grep|Glob|LS|Bash|Monitor|WebFetch|NotebookRead|mcp__.*",
         "hooks": [
           {
             "type": "command",
-            "command": "vctx hook pre-tool-use || { echo 'Credential guard: vctx hook pre-tool-use failed, or vctx is not installed (nixos-dotfiles features.ai.vctx). Refused (fail closed).' >&2; exit 2; }",
+            "command": "vctx hook pre-tool-use --rewrite || { echo 'Credential guard: vctx hook pre-tool-use failed, or vctx is not installed (nixos-dotfiles features.ai.vctx). Refused (fail closed).' >&2; exit 2; }",
             "timeout": 10
           }
         ]
       },
       {
+        "matcher": "Bash",
         "hooks": [
           {
-            "command": "/run/current-system/sw/bin/lean-ctx hook rewrite",
-            "type": "command"
+            "type": "command",
+            "command": "command -v vrun >/dev/null 2>&1 || exit 0; vrun hook pre-tool-use",
+            "timeout": 10
           }
-        ],
-        "matcher": "Bash|bash"
-      },
-      {
-        "hooks": [
-          {
-            "command": "/run/current-system/sw/bin/lean-ctx hook redirect",
-            "type": "command"
-          }
-        ],
-        "matcher": "Read|read|ReadFile|read_file|View|view|Grep|grep|Search|search|ListFiles|list_files|ListDirectory|list_directory|Glob|glob"
+        ]
       }
     ],
-    "SessionEnd": [
+    "PostToolUse": [
       {
+        "matcher": "Read",
         "hooks": [
           {
-            "command": "lean-ctx hook observe",
-            "type": "command"
+            "type": "command",
+            "command": "vctx hook post-tool-use",
+            "timeout": 10
           }
-        ],
-        "matcher": ".*"
+        ]
       }
     ],
-    "SessionStart": [
+    "PreCompact": [
       {
         "hooks": [
           {
-            "command": "lean-ctx hook observe",
-            "type": "command"
+            "type": "command",
+            "command": "vctx hook pre-compact",
+            "timeout": 10
           }
-        ],
-        "matcher": ".*"
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "command": "lean-ctx hook observe",
-            "type": "command"
-          }
-        ],
-        "matcher": ".*"
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "command": "lean-ctx hook observe",
-            "type": "command"
-          }
-        ],
-        "matcher": ".*"
+        ]
       }
     ]
   },
   "permissions": {
     "//allow": [
-      "Native Read/Grep are routed (advisory) to vctx for reads, searches and listings, and to",
-      "vctx's code index (index, symbols, uses, deps, impact) for code questions. A denied native",
-      "tool plus an unapproved replacement is a session that cannot read anything at all, so the",
-      "replacements are pre-approved here. The split mirrors the native permission model rather",
-      "than widening it: read-class tools are allowed the way native Read and Grep are (vctx's",
-      "index tool writes only its own store under ~/.cache/vctx), while the write and execute",
-      "class (ctx_patch, ctx_shell) is deliberately absent and still prompts, the way native",
-      "Edit, Write and Bash do."
+      "Read-class tools are allowed the way native Read is: vctx serves reads, searches, listings and",
+      "its code index (its index tool writes only its own store under ~/.cache/vctx). Edit, Write and",
+      "Bash are absent, so they follow the session's permission mode.",
+      "The Bash(vctx ...) rules are the rewritten form of plain cat, grep, ls and find, which need no approval either.",
+      "The vrun hook turns CMD into `set -o pipefail; CMD 2>&1 | vrun filter KIND`; its two rules cover what it adds, CMD itself is still judged."
     ],
     "allow": [
       "mcp__vctx__read",
@@ -151,9 +88,16 @@
       "mcp__vctx__uses",
       "mcp__vctx__deps",
       "mcp__vctx__impact",
-      "mcp__lean-ctx__ctx_compose",
-      "mcp__lean-ctx__ctx_callgraph",
-      "mcp__lean-ctx__ctx_expand",
+      "Bash(vctx read *)",
+      "Bash(vctx search *)",
+      "Bash(vctx tree *)",
+      "Bash(vctx glob *)",
+      "Bash(vctx symbols *)",
+      "Bash(vctx uses *)",
+      "Bash(vctx deps *)",
+      "Bash(vctx impact *)",
+      "Bash(set -o pipefail)",
+      "Bash(vrun filter *)",
       "mcp__searxng__searxng_web_search",
       "mcp__searxng__web_url_read",
       "mcp__context7__resolve-library-id",
@@ -163,10 +107,7 @@
     "deny": [
       "Grep",
       "Glob",
-      "mcp__lean-ctx__ctx_read",
-      "mcp__lean-ctx__ctx_search",
-      "mcp__lean-ctx__ctx_tree",
-      "mcp__lean-ctx__ctx_glob",
+      "mcp__lean-ctx",
       "mcp__roam-code",
       "Read(~/.ssh/**)",
       "Read(~/.gnupg/**)",
@@ -237,19 +178,13 @@
       "Read(~/.config/Equicord/**)"
     ],
     "//deny": [
-      "Credential locations (claude-setup #5). The Read(...) rules are generated from",
-      "hooks/credential-paths.txt and must match it (test-hooks.sh checks). Claude Code applies",
-      "them to Read, Grep, Glob and the file commands it recognises in Bash; the PreToolUse hook",
-      "hooks/guard-credential-reads.sh applies the same list to Bash words and to every MCP tool",
-      "(lean-ctx, roam-code, git, fetch), whose arguments permission rules cannot see.",
-      "Retired (Industrial/nixos-dotfiles#355): lean-ctx's ctx_read, ctx_search, ctx_tree and",
-      "ctx_glob are denied because vctx (mcp__vctx__read/search/tree/glob) took them over. The",
-      "way back is reverting the claude-setup commit that added these four rules.",
-      "Retired (Industrial/nixos-dotfiles#661): every roam-code tool is denied because vctx's code",
-      "index (mcp__vctx__index/symbols/uses/deps/impact) took code questions over, and refuses to",
-      "answer from a stale index where roam answered from one 2,300 hours old. The way back is",
-      "reverting the claude-setup commit that added this rule (it also restores roam-code in",
-      "mcp.json, the allow list and the routing)."
+      "Credential locations (claude-setup #5). The Read(...) rules are generated from vctx's policy",
+      "(`vctx export read-rules`) and must match it (test-hooks.sh checks). Permission rules cannot see",
+      "the arguments of MCP tools; the PreToolUse hook `vctx hook pre-tool-use` applies the same policy",
+      "to those and to Bash.",
+      "Retired servers: roam-code (nixos-dotfiles#661) and lean-ctx (nixos-dotfiles#662). lean-ctx is",
+      "also in disabledMcpjsonServers, because every start of its server writes its hooks back into this",
+      "file. The way back for each is reverting the claude-setup commit that retired it."
     ]
   },
   "skillOverrides": {
@@ -392,7 +327,6 @@
     "maestro-task": "name-only",
     "maestro-verify": "name-only",
     "mcp-server-skills": "name-only",
-    "mcp-tool-selection": "name-only",
     "next-upgrade": "name-only",
     "nextjs-react-typescript": "name-only",
     "nixos-codebase-analysis": "name-only",
@@ -455,6 +389,8 @@
     "**/.tmp/**/.claude/rules/**"
   ],
   "disabledMcpjsonServers": [
-    "mcp-debugger"
+    "lean-ctx",
+    "mcp-debugger",
+    "roam-code"
   ]
 }

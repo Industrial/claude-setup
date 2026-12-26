@@ -1,2 +1,0 @@
-#!/bin/sh
-exec "/run/current-system/sw/bin/lean-ctx" hook rewrite

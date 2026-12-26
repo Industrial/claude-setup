@@ -18,7 +18,7 @@
 # out-of-tree paths are the other hook's business.
 #
 # Scope limit worth knowing: this guards file-write TOOLS. Shell-driven writes
-# through ctx_shell are not intercepted (guarding shell command strings was
+# through the shell are not intercepted (guarding shell command strings was
 # deliberately out of scope), so the ban is strong against ordinary editing and
 # porous against a determined `sed -i`.
 #

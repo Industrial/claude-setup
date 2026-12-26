@@ -43,7 +43,7 @@ repo="$(realpath -m "$repo")"
 # Every argument shape a write tool uses to name its target:
 #   Write/Edit          -> file_path
 #   NotebookEdit        -> notebook_path
-#   ctx_edit/ctx_patch  -> path, ops[].path
+#   batch edit tools    -> path, ops[].path
 #   batch variants      -> paths[]
 targets="$(printf '%s' "$input" | jq -r '
     (.tool_input // {})

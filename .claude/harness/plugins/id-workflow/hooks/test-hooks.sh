@@ -489,7 +489,7 @@ cred() {   # cred <tool> <json-tool-input>  -> allow|deny, HOME and cwd on the f
     elif [ -z "$out" ]; then
         echo "allow"
     else
-        printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "malformed"'
+        printf '%s' "$out" | jq -r '.hookSpecificOutput | .permissionDecision // (if .updatedInput then "allow" else "malformed" end)'
     fi
 }
 ssh_key="$cred_home/.ssh/id_ed25519"
@@ -553,7 +553,7 @@ cred_raw() {   # cred_raw <raw stdin> -> allow|deny, the payload sent exactly as
     elif [ -z "$out" ]; then
         echo "allow"
     else
-        printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision // "malformed"'
+        printf '%s' "$out" | jq -r '.hookSpecificOutput | .permissionDecision // (if .updatedInput then "allow" else "malformed" end)'
     fi
 }
 expect deny  "$(cred_raw 'not json')"                                                        "#764: a payload that is not JSON fails closed"
@@ -607,6 +607,18 @@ expect allow "$(cred mcp__lean-ctx__ctx_shell '{"command":"git status && ls -la 
 expect allow "$(cred Bash '{"command":"curl -fsS https://example.com/a/b | head"}')"        "Bash curl https"
 expect allow "$(cred mcp__fetch__fetch '{"url":"https://example.com/"}')"                    "fetch https"
 expect allow "$(cred mcp__lean-ctx__ctx_patch '{"path":"src/main.rs","new_text":"// see ~/.ssh/id_ed25519"}')" "writing text that names a credential path"
+# Plain Bash reads are rewritten into vctx, without a permission decision (#662); anything else is not.
+rewritten() {   # rewritten <bash command> -> the new command, or nothing
+    jq -nc --arg cwd "$cred_repo" --arg c "$1" '{hook_event_name:"PreToolUse", tool_name:"Bash", cwd:$cwd, tool_input:{command:$c}}' \
+        | (cd "$cred_repo" && env -u VCTX_POLICY -u VCTX_AUDIT -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$cred_home" PATH="$vctx_dir:$PATH" \
+            "$BASH" -c "$cred_cmdline" 2>/dev/null) \
+        | jq -r '.hookSpecificOutput | if .permissionDecision then "decision:" + .permissionDecision else .updatedInput.command // empty end'
+}
+case "$(rewritten 'cat src/main.rs')" in "vctx read "*) ok "a plain cat becomes vctx read, with no decision" ;; *) bad "a plain cat becomes vctx read, with no decision" "$(rewritten 'cat src/main.rs')" ;; esac
+case "$(rewritten 'grep -rn main src')" in "vctx search "*) ok "a plain grep -rn becomes vctx search" ;; *) bad "a plain grep -rn becomes vctx search" "$(rewritten 'grep -rn main src')" ;; esac
+expect "" "$(rewritten 'cat src/main.rs | wc -l')" "a pipeline is left alone"
+expect "" "$(rewritten 'git status')" "a command that is not a read is left alone"
+expect "decision:deny" "$(rewritten "cat $ssh_key")" "a refused read is refused, not rewritten"
 expect allow "$(cred mcp__vctx__uses '{"name":"main"}')"                                  "vctx uses a name"
 expect allow "$(cred mcp__vctx__impact '{"path":"src/main.rs"}')"                           "vctx impact of a source file"
 expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_path:$r}')")"  "git_log in a repo"
@@ -646,7 +658,7 @@ expect true  "$(jq -r '.sandbox.enabled == true and .sandbox.failIfUnavailable =
     "profile: enabled, fail if unavailable, no unsandboxed retry"
 expect true  "$(jq -r '.sandbox.network.strictAllowlist == true' "$sb_profile")" "profile: hosts off the allowlist are denied, not prompted"
 expect strict "$(jq -r '.env.CLAUDE_SANDBOX_PROFILE // empty' "$sb_profile")" "profile: exports CLAUDE_SANDBOX_PROFILE"
-for t in mcp__lean-ctx__ctx_shell mcp__lean-ctx__shell mcp__lean-ctx__ctx_call mcp__lean-ctx__ctx_execute mcp__mcp-debugger__start_debugging; do
+for t in mcp__mcp-debugger__start_debugging; do
     expect true "$(jq -r --arg t "$t" '.permissions.deny | index($t) != null' "$sb_profile")" "profile denies $t (it would run outside the sandbox)"
 done
 # Every literal home or absolute credential location of vctx's policy is unreadable inside
@@ -657,31 +669,25 @@ sb_missing="$(printf '%s' "${sb_want:-[]}" | jq -r --slurpfile prof "$sb_profile
 [ -n "$sb_want" ] && [ -z "$sb_missing" ] && ok "profile: credentials.files denies every location of vctx export sandbox" \
     || bad "profile: credentials.files denies every location of vctx export sandbox" "missing: $(printf '%s' "${sb_missing:-<no vctx>}" | tr '\n' ' ')"
 
-# lean-ctx's Bash rewrite (`lean-ctx -c '<cmd>'`) defeats excludedCommands. lean-ctx rewrites
-# its own hook entries in settings.json at every MCP start, so the hook cannot be gated there;
-# the profile turns the rewrite off with LEAN_CTX_DISABLED instead (the MCP tools keep working).
-expect 1 "$(jq -r '.env.LEAN_CTX_DISABLED // empty' "$sb_profile")" "profile: LEAN_CTX_DISABLED=1 turns lean-ctx's rewrite off"
-if grep -q '^export LEAN_CTX_DISABLED=1$' "$repo/.claude/bin/claude-sandboxed"; then
-    ok "claude-sandboxed exports LEAN_CTX_DISABLED=1 before claude starts (hooks inherit it)"
+# vrun's Bash rewrite (`<cmd> 2>&1 | vrun filter KIND`) defeats excludedCommands, so the profile turns it off.
+expect 1 "$(jq -r '.env.VRUN_DISABLED // empty' "$sb_profile")" "profile: VRUN_DISABLED=1 turns vrun's rewrite off"
+if grep -q '^export VRUN_DISABLED=1$' "$repo/.claude/bin/claude-sandboxed"; then
+    ok "claude-sandboxed exports VRUN_DISABLED=1 before claude starts (hooks inherit it)"
 else
-    bad "claude-sandboxed exports LEAN_CTX_DISABLED=1 before claude starts" "missing"
+    bad "claude-sandboxed exports VRUN_DISABLED=1 before claude starts" "missing"
 fi
-expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("lean-ctx hook rewrite"))] | length' "$sb_settings")" \
-    "settings.json keeps lean-ctx's own rewrite entry, the form lean-ctx re-writes at every start"
-lc_bin="$(command -v lean-ctx || true)"
-if [ -n "$lc_bin" ]; then
-    expect "" "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | LEAN_CTX_DISABLED=1 "$lc_bin" hook rewrite 2>/dev/null | jq -r '.hookSpecificOutput.updatedInput.command // empty')" \
-        "lean-ctx: with LEAN_CTX_DISABLED=1, git push is not rewritten"
-    expect true "$(echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' | env -u LEAN_CTX_DISABLED "$lc_bin" hook rewrite 2>/dev/null | jq -r '(.hookSpecificOutput.updatedInput.command // "") | test("lean-ctx")')" \
-        "lean-ctx: without it, git push is rewritten (the case the profile guards against)"
+vrun_bin="$(command -v vrun || true)"
+if [ -n "$vrun_bin" ]; then
+    push='{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git push origin main"}}'
+    expect "" "$(printf '%s' "$push" | VRUN_DISABLED=1 "$vrun_bin" hook pre-tool-use 2>/dev/null | jq -r '.hookSpecificOutput.updatedInput.command // empty')" \
+        "vrun: with VRUN_DISABLED=1, git push is not rewritten"
 else
-    ok "lean-ctx not installed here; its rewrite behaviour is checked where it is"
+    ok "vrun not installed here; its rewrite behaviour is checked where it is"
 fi
 
 # ---- vctx take-over (Industrial/nixos-dotfiles#355) ------------------------------
 # vctx serves reads, searches and listings: its four tools are declared, pre-approved and
-# in every id-* agent that had lean-ctx's; lean-ctx's four are denied and in no allow list
-# or agent. The way back is reverting the commit that added this block.
+# in every id-* agent. The way back is reverting the commit that added this block.
 st="$repo/.claude/settings.json"
 for t in read search tree glob; do
     if jq -e --arg t "mcp__vctx__$t" '.permissions.allow | index($t)' "$st" >/dev/null; then
@@ -690,18 +696,20 @@ for t in read search tree glob; do
         bad "settings.json pre-approves mcp__vctx__$t" "missing from permissions.allow"
     fi
 done
-for t in ctx_read ctx_search ctx_tree ctx_glob; do
-    if jq -e --arg t "mcp__lean-ctx__$t" '(.permissions.deny | index($t)) and ((.permissions.allow | index($t)) | not)' "$st" >/dev/null; then
-        ok "settings.json denies retired mcp__lean-ctx__$t"
-    else
-        bad "settings.json denies retired mcp__lean-ctx__$t" "not in deny, or still in allow"
-    fi
-    if grep -l "mcp__lean-ctx__$t" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md >/dev/null 2>&1; then
-        bad "no id-* agent lists retired mcp__lean-ctx__$t" "$(grep -l "mcp__lean-ctx__$t" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md | tr '\n' ' ')"
-    else
-        ok "no id-* agent lists retired mcp__lean-ctx__$t"
-    fi
-done
+# ---- lean-ctx is retired (Industrial/nixos-dotfiles#662) ----------------------------
+# Denied as a whole server, never started from any project's .mcp.json (every start of it writes
+# its hooks back into settings.json), wired in no hook, named by no rule or agent.
+if jq -e '(.permissions.deny | index("mcp__lean-ctx")) and (.disabledMcpjsonServers | index("lean-ctx"))
+          and ([.permissions.allow[] | select(test("lean-ctx"))] | length == 0)' "$st" >/dev/null; then
+    ok "settings.json denies lean-ctx, never starts it and allows none of it"
+else
+    bad "settings.json denies lean-ctx, never starts it and allows none of it" "check deny, allow, disabledMcpjsonServers"
+fi
+if jq -e '.mcpServers | has("lean-ctx") | not' "$repo/.claude/mcp.json" >/dev/null; then ok "mcp.json no longer declares lean-ctx"; else bad "mcp.json no longer declares lean-ctx" "still declared"; fi
+lc_left="$( { jq -r '.. | .command? // empty' "$st" "$here/hooks.json"; cat "$repo/.claude/CLAUDE.md" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md; ls "$repo/.claude/hooks" 2>/dev/null; } | grep -E 'lean-ctx|(^|[^v])ctx_' || true)"
+if [ -z "$lc_left" ]; then ok "no hook, rule or agent names lean-ctx"; else bad "no hook, rule or agent names lean-ctx" "$lc_left"; fi
+expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("vctx hook pre-tool-use --rewrite"))] | length' "$st")" "the credential hook also rewrites plain Bash reads into vctx"
+expect 1 "$(jq '[.hooks.PreToolUse[].hooks[].command | select(test("vrun hook pre-tool-use"))] | length' "$st")" "vrun's hook compresses build, test and git output"
 if [ "$(jq -r '.mcpServers.vctx | "\(.command) \(.args | join(" "))"' "$repo/.claude/mcp.json")" = "vctx mcp" ]; then
     ok "mcp.json declares vctx (vctx mcp)"
 else
@@ -742,12 +750,15 @@ for a in "$agents"/id-*.md; do
         bad "$(basename "$a") has vctx uses and impact" "$(grep '^tools:' "$a")"
     fi
 done
-if [ ! -e "$repo/.claude/rules/roam-code.md" ] && grep -q "mcp__vctx__uses" "$repo/.claude/CLAUDE.md" "$repo/.claude/rules/vctx.md" \
-    && ! grep -q "roam_context" "$repo/.claude/CLAUDE.md" "$repo"/.claude/rules/*.md; then
-    ok "CLAUDE.md and rules route code questions to vctx, not roam"
+if grep -q "mcp__vctx__uses" "$repo/.claude/CLAUDE.md" && ! grep -q "roam_" "$repo/.claude/CLAUDE.md"; then
+    ok "CLAUDE.md routes code questions to vctx, not roam"
 else
-    bad "CLAUDE.md and rules route code questions to vctx, not roam" "rules/roam-code.md exists, or roam_context routing remains"
+    bad "CLAUDE.md routes code questions to vctx, not roam" "mcp__vctx__uses is missing, or roam remains"
 fi
+# Every session loads it: keep it short.
+if [ "$(wc -c <"$repo/.claude/CLAUDE.md")" -le 3000 ]; then ok "CLAUDE.md stays under 3000 bytes"; else bad "CLAUDE.md stays under 3000 bytes" "$(wc -c <"$repo/.claude/CLAUDE.md")"; fi
+# An unconditional "allow" would approve every Bash command in every permission mode.
+expect "" "$(jq -nc '{hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"touch x"}}' | bash "$here/guard-bash.sh")" "guard-bash takes no decision on an ordinary command"
 echo
 
 echo "ID playbooks: one text per mode, no dead references (#947)"

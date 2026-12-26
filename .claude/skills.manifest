@@ -115,12 +115,10 @@ systematic-debugging
 plan-hierarchically
 implement-hierarchical-plan
 scientific-method
-activate-tooling
 maestro
 new-skill
 skill-library
 ticket-lifecycle
-lean-ctx
 
 # --- nix and this machine ---------------------------------------------------
 nix-and-flakes

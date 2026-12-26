@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code guard for the Bash tool. Merges three upstream hooks:
 #   .hermes/hooks/block-git-branch-delete.sh  (SOUL.md hard rule)
-#   block-native-shell.sh (former Cursor hook: route shell through ctx_shell)
 #   enforce-devenv.sh     (former Cursor hook: wrap toolchain commands in the devenv env)
 #
 # Order matters. The branch-delete guard is a safety rule, not a routing rule,
@@ -42,19 +41,7 @@ done <<< "$segments"
 
 # ---- 2. expensive-by-construction reads: still denied ------------------------
 #
-# Changed 2026-10-09: this section used to deny EVERY Bash command. That made a
-# lean-ctx MCP outage fatal — see the header of block-native-tools.sh for the
-# session that proved it. Ordinary commands are now allowed with routing advice;
-# only commands whose cost is bad by construction are refused, because for those
-# the ctx_* equivalent is not a preference but a materially different operation.
-#
-# Bypassable by CLAUDE_ALLOW_NATIVE_TOOLS=1, like the old blanket denial was.
-
-advise() {
-    jq -nc --arg reason "$1" \
-        '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"allow",permissionDecisionReason:$reason}}'
-    exit 0
-}
+# Only commands whose cost is bad by construction. Bypassable by CLAUDE_ALLOW_NATIVE_TOOLS=1.
 
 HATCH=" If you need this exact command, ask the user to restart with CLAUDE_ALLOW_NATIVE_TOOLS=1 — an agent cannot set it for its own running session."
 
@@ -319,9 +306,9 @@ fi
 # A wrapped command goes through the normal permission flow, with no decision here.
 if printf '%s\n' "$words" | grep -Eq '(^|/)(with-devenv|devenv)$'; then exit 0; fi
 
-# ---- 4. everything else: advise the compressed path, then allow --------------
-if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
-    advise "Preferred, not required: lean-ctx ctx_shell applies pattern compression to git/npm/cargo/docker output, and vctx read/search/tree (mcp__vctx__*) beat cat/grep/ls for reading code. If those MCP tools are unavailable this native call is the correct fallback — it is allowed, so proceed rather than reporting yourself blocked. Note ctx_shell refuses '>' redirects; file writes go through ctx_patch (op=create / op=replace_unique)."
-fi
-
+# ---- 4. everything else: no decision ---------------------------------------------
+#
+# Until 2026-12-26 this returned permissionDecision "allow" with routing advice. The
+# reason of an "allow" never reaches Claude, and the "allow" approved every Bash command
+# without a prompt in every permission mode. Silence leaves it to the session's mode.
 exit 0

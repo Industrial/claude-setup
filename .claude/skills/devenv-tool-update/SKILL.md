@@ -52,7 +52,7 @@ local.features.dotenv.enable = false;
 in your `devenv.nix` file.
 
 ### MCP Server Connectivity Issues
-When MCP servers (like lean-ctx) are persistently unreachable:
+When MCP servers are persistently unreachable:
 1. Verify the devenv environment is functional with `devenv shell -- true`
 2. For file inspection/editing, use regular terminal commands (`cat`, `sed`, etc.) as a fallback
 3. Restart the devenv environment: `devenv restart`

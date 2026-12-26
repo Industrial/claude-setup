@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails if any MCP server in the given mcp.json files can start an unpinned package.
 #
-# Allowed:  a bare binary name ("lean-ctx", "mcp-searxng"): a Nix-installed command, locked by
+# Allowed:  a bare binary name ("vctx", "mcp-searxng"): a Nix-installed command, locked by
 #           the flake that installs it.
 #           A package runner (npx, bunx, pnpm dlx, uvx, pipx run) only with an EXACT version:
 #           "@scope/pkg@1.2.3" or "pkg==1.2.3".

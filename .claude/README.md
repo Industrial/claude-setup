@@ -42,7 +42,7 @@ renames.tsv            source directories whose basename is a bad skill name
 `check-payload` is referenced here and by `skills.manifest` but does not exist in this payload;
 nothing currently enforces the roster budget automatically.
 
-`settings.json` carries none of the plugin's hooks (only lean-ctx's and vctx's credential hook, see "Credentials"); `extraKnownMarketplaces` and `enabledPlugins` declare
+`settings.json` carries none of the plugin's hooks (only vctx's and vrun's, see "Routing"); `extraKnownMarketplaces` and `enabledPlugins` declare
 the plugin instead. Claude Code does **not** auto-install a declared plugin
 ([#23737](https://github.com/anthropics/claude-code/issues/23737), closed as a duplicate of a
 not-planned bug), so the plugin has to be installed once by hand. Until it is, there are no
@@ -64,44 +64,39 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | Server | Command | Source (Industrial/nixos-dotfiles) | How the version is locked and updated |
 |---|---|---|---|
 | vctx | `vctx mcp` | `rust/tools/vctx` (our own, Voltaic + id_effect), installed by `features/ai/vctx` | Built from the flake's source and its `Cargo.lock` |
-| lean-ctx | `lean-ctx` | `features/ai/lean-ctx/package.nix` | Fixed hash in `package.nix`; bump the version and hash there |
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
 
-### vctx takes over reads, searches and listings (Industrial/nixos-dotfiles#355)
+### Routing: vctx and vrun (Industrial/nixos-dotfiles#355, #661, #662)
 
-`vctx` serves `read` (modes `full`, `lines:N-M`, `signatures`), `search`, `tree` and `glob`.
-Every path goes through its own policy (credential deny globs, allowed roots, symlinks
-resolved), every call writes an audit line to `~/.local/state/vctx/audit.jsonl` (paths, never
-contents), and it has no tool that runs a command or opens a connection. Its credential hook
-(below) checks the arguments of every other tool call too.
+Prose did not route. With "mandatory" rules in three files, 15% of read, search and list calls went
+through vctx in December 2026 and the rest were Bash `cat`, `grep` and `ls`. So hooks **rewrite** the
+call; a refusal would cost a round trip that re-reads the whole context.
 
-- `settings.json` pre-approves `mcp__vctx__{read,search,tree,glob}` and **denies** lean-ctx's
-  `ctx_read`, `ctx_search`, `ctx_tree` and `ctx_glob`; `CLAUDE.md`, `rules/vctx.md` and the
-  id-workflow hooks and agents route those operations to vctx. lean-ctx keeps `ctx_shell`,
-  `ctx_patch` and the rest until later increments of #355.
-- A server in `mcp.json` reaches sessions through the user-scope registration in
-  `~/.claude.json`: `claude mcp add -s user vctx -- vctx mcp` (once per machine). The root
-  `.mcp.json` of nixos-dotfiles also registers it for sessions in that repo.
-- **Rollback, the only one:** revert the commit that made this take-over (it restores the
-  allow rules and the lean-ctx routing). `test-hooks.sh` checks the take-over holds.
+| Hook in `settings.json` | Does |
+|---|---|
+| `vctx hook pre-tool-use --rewrite` | The credential guard (see "Credentials"); then a plain read, search or listing in Bash becomes the vctx command |
+| `vctx hook post-tool-use` | A native Read of an unchanged file already in context answers in one line, never twice in a row |
+| `vctx hook pre-compact` | Forgets what was read, so the first Read after a compaction is whole |
+| `vrun hook pre-tool-use` | The output of build, test and git commands is piped through `vrun filter`, which removes progress noise, keeps every error, and saves the full output when it left something out |
 
-### vctx's code index takes over from roam-code (Industrial/nixos-dotfiles#661)
+Both rewrites pass through anything they cannot translate exactly. For vctx that is most reads: of 29,556
+Bash calls in the transcripts 10,624 start with a reader and 1,137 are plain; the rest are pipes and
+compound commands. So the hook reaches about 4% of Bash calls, and the credential guard all of them.
 
-`vctx` also serves `index` (build or refresh, incremental), `symbols`, `uses` (callers),
-`deps` and `impact` over a code index of the work tree: Rust, Voltaic, Nix, Python, Lua, shell
-and `.toc` manifests. Before every answer it compares the index with the work tree and
-**refuses** a stale one (naming the changed files) unless the call passes `stale=true`; every
-answer carries the index age. roam-code answered from an index found 2,300 hours old.
+A rewritten call is judged by permission rules in its new form. A rule such as `Bash(cat *)` in `deny` or
+`ask` no longer matches a rewritten `cat`; write such rules for `vctx read` too. The credential
+guard is not affected: it runs before the rewrite, on the original command.
 
-- `settings.json` pre-approves the five tools and **denies** `mcp__roam-code` (every roam tool);
-  `mcp.json` no longer declares roam-code; `CLAUDE.md`, `rules/vctx.md` (which absorbed
-  `rules/roam-code.md`), the id-workflow hooks and the five `id-*` agents route code questions
-  to vctx.
-- **Rollback, the only one:** revert the commit that made this take-over (it restores roam-code
-  in `mcp.json`, its allow rules, `rules/roam-code.md` and the routing; the `roam` binary is
-  brought back by nixos-dotfiles' claude-code option). `test-hooks.sh` checks the take-over holds.
+Retired, each with one way back (revert the claude-setup commit, enable the dotfiles feature):
+
+- **roam-code** (#661): vctx's code index answers its questions.
+- **lean-ctx** (#662): its reads went to vctx, its shell compression to vrun, its writes to native Edit
+  and Write (a `ctx_patch` result echoed the diff and was 17 times as long). It was lossy (20 of 729
+  grep hits, `git log` without authors) and refused commands outside its allowlist. It is also in
+  `disabledMcpjsonServers`, because every start of its server writes its hooks into `settings.json`.
+
 
 Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
 registered on any host. Projects that use them declare them in their own `.mcp.json`.
@@ -139,7 +134,6 @@ playbooks from `skills/id-*/SKILL.md`.
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
-| `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to vctx, lean-ctx, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
 | `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |
@@ -149,6 +143,7 @@ playbooks from `skills/id-*/SKILL.md`.
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
 | `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not parse, lint, check or pass the suite beside it | `CLAUDE_SKIP_STOP_GATE=1` |
 | `vctx hook pre-tool-use` (vctx, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a credential location of vctx's policy; see "Credentials" | none |
+| `test-guard-bash.sh` | — | The suite for `guard-bash.sh` | — |
 | `test-hooks.sh` | — | The suite for all of the above: `bash ~/.claude/harness/plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
@@ -320,7 +315,7 @@ host's additions). It covers:
 - private keys anywhere (`id_*`, `*.key`, `*.pem`, `*.p12`, `*.age`);
 - `~/.config/gh` and `~/.netrc`;
 - registry and cloud tokens;
-- agent tokens and state (`.credentials.json`, `~/.claude.json`, `~/.lean-ctx`, vctx's audit log);
+- agent tokens and state (`.credentials.json`, `~/.claude.json`, vctx's audit log);
 - `.env` and `.env.*` anywhere;
 - decrypted secrets (`/run/secrets*`, `/run/agenix*`, `/var/lib/sops-nix`, `*.decrypted*`) and `/etc/shadow`;
 - keyrings, browser profiles and chat-app profiles.
@@ -334,7 +329,7 @@ Three mechanisms enforce the list, because no one of them covers every route alo
 | Mechanism | Covers |
 |---|---|
 | `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | native Read, Grep, Glob, and the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...) |
-| `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash, Monitor, `ctx_shell` or `ctx_execute` command; every path argument of the vctx, lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
+| `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash or Monitor command; every path argument of the vctx, lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
 | vctx's own tools (`read`, `search`, `tree`, `glob`) | every path they open, as spelled and as resolved; walks skip denied entries |
 
 Permission rules can't see MCP arguments: a `mcp__server__tool(...)` rule is dropped at load. Without
@@ -357,7 +352,7 @@ no escape variable, and it fails closed in four cases:
 **Rollout order:** a host must run a vctx that has `hook` before a claude-setup that calls it goes
 live. An older vctx answers "unknown command", and the wiring turns that into a refusal of every call.
 
-In command text (Bash, Monitor, `ctx_shell`, `ctx_execute`):
+In command text (Bash, Monitor):
 - An anywhere glob (`.env`, `*.key`, `id_rsa*`, ...) counts only when such a file exists, either
   here or under a directory the command `cd`s into. A word that names nothing can't leak anything,
   and command text is full of words like `.env.FOO` (a jq path) or `id_rsa` (a grep pattern).
@@ -379,7 +374,7 @@ What it does **not** stop:
 
 Only OS-level isolation closes that: the sandbox (claude-setup #6) for Bash, and per-session
 microVMs (nixos-dotfiles #353) for everything. Anything an agent read before the list existed may
-still sit in lean-ctx's archives (`ctx_expand`).
+still sit in the saved full outputs of vrun (`~/.local/state/vrun`).
 
 To add a location:
 1. Add it to `builtin_deny` in vctx's `policy.vlt` and land that in nixos-dotfiles.
@@ -408,25 +403,18 @@ The wrapper exports `CLAUDE_SANDBOX_PROFILE=strict` and `LEAN_CTX_DISABLED=1` an
   allowlist is GitHub, the Nix caches, crates.io and npm.
 - **Credentials.** `credentials.files` denies every literal location of vctx's policy
   (`vctx export sandbox`), plus `~/.claude/.credentials.json`, inside the sandbox.
-- **Writes.** Beyond the working directory and `$TMPDIR`: `~/.cache/nix`, `~/.lean-ctx` and the
+- **Writes.** Beyond the working directory and `$TMPDIR`: `~/.cache/nix`, and the
   devenv state.
 - **Excluded commands.** `git push *`, `gh *` and `bin/with-devenv gh *` run unsandboxed, with
   the operator's credentials. This is a documented hole until #354's GitHub App tokens.
 - **Unix sockets.** `allowAllUnixSockets: true`. The seccomp filter is installed here, and
   `nix` needs the daemon socket.
-- **Denied MCP tools.** The lean-ctx tools that run commands (`ctx_shell`, `shell`,
-  `ctx_call`, `ctx_execute`) and mcp-debugger's launch tools: MCP servers run outside the
+- **Denied MCP tools.** mcp-debugger's launch tools: MCP servers run outside the
   sandbox, so these would be a way around it. Shell goes through native Bash in this profile.
 
-**The lean-ctx rewrite.** `lean-ctx hook rewrite` wraps `git`, `gh` and dozens of other commands
-in `lean-ctx -c '…'`. Under the sandbox that defeats `excludedCommands`: a rewritten `git push`
-runs sandboxed and fails. The hook cannot be switched off in the profile: a settings overlay can
-add hooks but not remove them. It cannot be gated in `settings.json` either. lean-ctx re-writes
-its own hook entries there every time its MCP server starts (a gate shipped in #19 was replaced
-within minutes). So the profile sets `LEAN_CTX_DISABLED=1`, through the wrapper's environment,
-which hooks inherit, and through the profile's `env`. With it, `lean-ctx hook rewrite` returns
-the command unchanged. The lean-ctx MCP tools keep working (checked: `ctx_read` answers under
-the variable).
+**The vrun rewrite.** vrun's hook turns `git push` into `set -o pipefail; git push 2>&1 | vrun filter tools`. Under the sandbox that
+defeats `excludedCommands`: the rewritten push runs sandboxed, and ssh fails. `claude-sandboxed` exports
+`VRUN_DISABLED=1`, which hooks inherit, and the profile's `env` sets it too.
 
 **Measured** on drakkar, 2026-12-01 (Claude Code 2.1.330): headless `claude -p` sessions, one
 workload each, plus an interactive bypass session in a pty.
@@ -442,7 +430,7 @@ workload each, plus an interactive bypass session in a pty.
 | `bin/with-devenv assay run …` | works |
 | `bin/with-devenv gh api user` (excluded) | works |
 | commit inside a linked worktree | works |
-| `git push` | works only with the lean-ctx rewrite off (rewritten, it runs sandboxed and ssh fails) |
+| `git push` | works only with the vrun rewrite off (rewritten, it runs sandboxed and ssh fails) |
 | `git worktree add` from a main checkout | **fails**: the main checkout's `.git` stays read-only even when listed in `allowWrite` |
 | `ssh host …` | **fails**: inside the namespace the store-owned `ssh_config.d` has a "bad owner", and `~/.ssh` is denied |
 | `git status` in the working directory | shows `.bashrc`, `.gitconfig`, `.profile`, `.vscode`, `.idea` … as untracked: the sandbox mounts protective placeholders there. They exist only inside the sandbox, but `git add -A` would stage them, so stage explicit paths |
@@ -455,9 +443,7 @@ headless or interactive.
 - `git worktree add` from the main checkout and every `ssh` to a fleet host fail inside the
   sandbox. Those are the core of the dotfiles workflow. Excluding them (`ssh *`,
   `git worktree *`) would run them unsandboxed, and `git worktree add` runs hooks.
-- MCP servers and hooks stay unsandboxed by design. lean-ctx's `ctx_shell`, which `CLAUDE.md`
-  makes the shell route, is denied in the profile; making that the default means rewriting the
-  routing rules for every session.
+- MCP servers and hooks stay unsandboxed by design.
 - `allowAllUnixSockets` reopens the Nix daemon. The operator is a trusted Nix user, so a
   sandboxed `nix build` can still escape (until nixos-dotfiles#342).
 

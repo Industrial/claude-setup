@@ -7,7 +7,7 @@
 # This script tells those apart so the agent knows whether to fix, wait, or hand
 # back to the human.
 #
-# Run it through ctx_shell with run_in_background:true and a timeout_ms that
+# Run it with Bash, run_in_background: true, and a timeout that
 # covers the whole CI run plus the merge, then poll with background_action:"status".
 #
 # Usage:  bash .claude/skills/ticket-lifecycle/scripts/watch-pr.sh [<pr>] \
