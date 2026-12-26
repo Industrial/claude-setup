@@ -18,7 +18,7 @@ description: >-
 
 # Rust + NixOS + devenv.nix
 
-Status-quo patterns from `~/Code/rust` workspaces and [devenv Rust docs](https://devenv.sh/languages/rust/). This repo is Python-first but shares Moon, prek, treefmt, and lean-ctx wiring — reuse the same shell discipline when Rust crates land here.
+Status-quo patterns from `~/Code/rust` workspaces and [devenv Rust docs](https://devenv.sh/languages/rust/). This repo is Python-first but shares Moon, prek and treefmt wiring — reuse the same shell discipline when Rust crates land here.
 
 ## Shared modules (`nix/devenv-modules`)
 
@@ -223,11 +223,11 @@ Member crates inherit via `^:test` / `^:clippy` deps. Set `language: rust` on ea
 
 ## Building Rust tools inside devenv.nix
 
-Pin CLI crates with `pkgs.rustPlatform.buildRustPackage` (lean-ctx via `nix/devenv-modules` features):
+Pin CLI crates with `pkgs.rustPlatform.buildRustPackage` (for example a tool of your own):
 
 ```nix
-lean-ctx-pkg = pkgs.rustPlatform.buildRustPackage rec {
-  pname = "lean-ctx";
+mytool-pkg = pkgs.rustPlatform.buildRustPackage rec {
+  pname = "mytool";
   version = "3.1.5";
   src = pkgs.fetchCrate { inherit pname version; hash = "…"; };
   cargoHash = "…";
@@ -235,7 +235,7 @@ lean-ctx-pkg = pkgs.rustPlatform.buildRustPackage rec {
 };
 ```
 
-Name the binding `lean-ctx-pkg` (not `lean-ctx`) so `with pkgs` does not pick nixpkgs' homonym.
+Name the binding `mytool-pkg` (not `mytool`) so `with pkgs` does not pick nixpkgs' homonym.
 
 ## Linker speedups
 

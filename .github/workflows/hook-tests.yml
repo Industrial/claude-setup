@@ -3,7 +3,7 @@
 #
 # The suite needs bash, git and jq (all on the runner image) and vctx (built below). It is hermetic: the
 # stop-gate tests drive a throwaway fixture repo with a stub bun, and hooks whose tools are
-# absent (treefmt, lean-ctx) fail open, which is what the suite asserts.
+# absent (treefmt, vrun) fail open, which is what the suite asserts.
 name: hook-tests
 on:
   pull_request:
@@ -22,7 +22,7 @@ jobs:
       # VCTX_REV with every vctx change the hook or its policy depends on.
       - name: vctx (pinned)
         env:
-          VCTX_REV: e0ab3a475ffeacc7222931ec0987bf6b397df406
+          VCTX_REV: f9e8aad7086a3be3b6a1207d19845de67c5005b0
         # Only the crate, at the pinned commit: `cargo install --git` would also fetch the
         # repository's submodules, some of which are private.
         run: |
@@ -41,5 +41,5 @@ jobs:
           vctx --version
       - name: test-hooks.sh
         run: bash .claude/harness/plugins/id-workflow/hooks/test-hooks.sh
-      - name: test-advisory-routing.sh
-        run: bash .claude/harness/plugins/id-workflow/hooks/test-advisory-routing.sh
+      - name: test-guard-bash.sh
+        run: bash .claude/harness/plugins/id-workflow/hooks/test-guard-bash.sh

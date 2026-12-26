@@ -7,14 +7,10 @@
   ],
   "env": {
     "CLAUDE_SANDBOX_PROFILE": "strict",
-    "LEAN_CTX_DISABLED": "1"
+    "VRUN_DISABLED": "1"
   },
   "permissions": {
     "deny": [
-      "mcp__lean-ctx__ctx_shell",
-      "mcp__lean-ctx__shell",
-      "mcp__lean-ctx__ctx_call",
-      "mcp__lean-ctx__ctx_execute",
       "mcp__mcp-debugger__start_debugging",
       "mcp__mcp-debugger__attach_to_process",
       "mcp__mcp-debugger__restart_debugging",

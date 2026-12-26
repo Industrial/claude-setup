@@ -2,9 +2,7 @@
 # Ingest a GitHub issue into .tmp/tickets/<n>/ — body, comments, and every
 # attachment fetched to disk so the agent can actually LOOK at the screenshots.
 #
-# Why a script and not inline ctx_shell: ctx_shell refuses commands that write
-# files (curl -o, redirects), so the download has to live in a file that
-# ctx_shell merely *runs*. That is the whole reason this exists.
+# A script, so every ticket is ingested the same way.
 #
 # Usage:  bash .claude/skills/ticket-lifecycle/scripts/ingest-ticket.sh <issue-number>
 # Output: .tmp/tickets/<n>/{ticket.json,ticket.md,attachments.tsv,att-NN.<ext>}
@@ -91,4 +89,4 @@ printf '  ticket.md      %s lines\n' "$(wc -l < "$out/ticket.md")"
 printf '  comments       %s\n' "$(jq -r '(.comments // []) | length' "$out/ticket.json")"
 printf '  attachments    %s\n\n' "$n"
 column -t -s$'\t' "$out/attachments.tsv" 2>/dev/null || cat "$out/attachments.tsv"
-printf '\nviewable=yes files must be opened with the NATIVE Read tool (ctx_read has no vision path).\n'
+printf '\nviewable=yes files must be opened with the NATIVE Read tool (vctx read is text only).\n'

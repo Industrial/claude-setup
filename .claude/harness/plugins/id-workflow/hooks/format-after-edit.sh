@@ -18,7 +18,7 @@ root="$(printf '%s' "$input" | jq -r '.cwd // empty')"
 [ -n "$root" ] || root="${CLAUDE_PROJECT_DIR:-}"
 [ -d "$root" ] || exit 0
 
-# Same argument shapes as the write guards: ctx_patch uses path/ops[].path,
+# Same argument shapes as the write guards: batch tools use path/ops[].path,
 # native tools use file_path/notebook_path.
 mapfile -t targets < <(printf '%s' "$input" | jq -r '
     (.tool_input // {})

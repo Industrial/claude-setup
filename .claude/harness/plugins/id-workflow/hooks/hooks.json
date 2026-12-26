@@ -13,11 +13,6 @@
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-id-context.sh",
 						"timeout": 5
-					},
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/lean-ctx-probe.sh",
-						"timeout": 10
 					}
 				]
 			}
@@ -35,7 +30,7 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Write|Edit|NotebookEdit|mcp__lean-ctx__ctx_edit|mcp__lean-ctx__ctx_patch",
+				"matcher": "Write|Edit|NotebookEdit",
 				"hooks": [
 					{
 						"type": "command",
@@ -45,16 +40,6 @@
 					{
 						"type": "command",
 						"command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/guard-id-mode.sh",
-						"timeout": 5
-					}
-				]
-			},
-			{
-				"matcher": "Read|Grep|Edit|Write|NotebookEdit|WebSearch|WebFetch",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/block-native-tools.sh",
 						"timeout": 5
 					}
 				]
@@ -72,7 +57,7 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "mcp__lean-ctx__ctx_patch|mcp__lean-ctx__ctx_edit|Edit|Write|NotebookEdit",
+				"matcher": "Edit|Write|NotebookEdit",
 				"hooks": [
 					{
 						"type": "command",

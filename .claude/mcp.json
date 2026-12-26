@@ -6,10 +6,6 @@
         "mcp"
       ]
     },
-    "lean-ctx": {
-      "command": "lean-ctx",
-      "args": []
-    },
     "context7": {
       "command": "context7-mcp",
       "args": []

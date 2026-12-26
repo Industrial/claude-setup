@@ -209,7 +209,7 @@ When a leaf touches unfamiliar code, launch parallel subagents **before editing*
 |-------|------|-------------|
 | Blast radius | vctx `impact` / `uses` | Symbols and files at risk |
 | API surface | vctx `symbols` / `deps` | Existing patterns to follow |
-| Repo map | lean-ctx `ctx_read mode=map` | Module boundaries |
+| Repo map | vctx `read` with `signatures` | Module boundaries |
 | Library docs | context7 `resolve-library-id` + `query-docs` | Unfamiliar deps |
 
 Project into a 5-line delta; do not skip when the plan leaf lists unfamiliar paths.

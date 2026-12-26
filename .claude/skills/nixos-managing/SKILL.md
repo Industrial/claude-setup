@@ -375,9 +375,7 @@ Fleet hosts have nushell as login shell: bare `&&`, `2>/dev/null`,
 `${var}` interpolation, and string-pipeline commands all fail or misparse
 over plain `ssh <host> '<cmd>'`. Wrap compound remote commands as
 `ssh <host> "bash -c '...'"` (mind quoting depth — nested `\"` inside
-the bash -c string breaks substitution). Locally, lean-ctx's shell
-allowlist blocks `ssh` permanently ([BLOCKED] = don't retry there); use
-the Hermes terminal tool for SSH sessions instead.
+the bash -c string breaks substitution).
 
 ## Declarative app-config round-trip (git spec ↔ live state)
 

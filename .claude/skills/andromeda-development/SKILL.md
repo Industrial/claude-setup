@@ -235,11 +235,11 @@ When moving kernel concepts to the domain layer (e.g., Pair, Side, StakeAmount):
   mapping comes from the config `instruments` dict (MES/USD → MES).
 - Example operator configs live in `python/andromeda/configs/*.json`.
 - Search-scoping pitfall: the monorepo's large `crates/` Rust tree dominates repo-wide
-  ctx_compose/BM25 results for Python questions (querying "launch a backtest CLI" ranked
-  `crates/cli/src/cli.rs` first). Scope with `path="python/andromeda/..."` on ctx_search,
+  search results for Python questions (querying "launch a backtest CLI" ranked
+  `crates/cli/src/cli.rs` first). Scope with `path="python/andromeda/..."` on vctx search,
   or go straight to the driving adapter (`adapters/driving/cli/app.py`) instead of trusting
   the global ranking. Also: unanchored recursive greps over the repo root (history/, .git/,
-  crates/) can blow past ctx_shell's 110s foreground cap — always scope grep/find with
+  crates/) can run for minutes — always scope grep/find with
   `path=` or directory arguments.
 - Full day-folder parquet format, QuestDB instrument-id conventions, verification queries,
   and shell-policy notes for ingest sessions: see `references/cli-and-cme-ingest.md`.
@@ -311,7 +311,6 @@ How to answer "what did the last session do?" — verified paths, not guesses:
 - Logs go to an in-process ring served by `GET /api/v1/logs` AND run.log when attach_log=True. Ring eviction is permanent — pull early when investigating.
 - Live state: FreqUI-style REST API, Bearer token extracted via jq from config, never printed. Stall signature: log silence >15 min + empty/stale pair_candles + open trade current_rate frozen at open_rate — paper stops are evaluated in-process, so restart promptly.
 - Trade forensics ("my trade vanished"): FreqUI "Open date" is the SIGNAL-BAR ts from lagged catalog bars, not wall-clock; run-dirs/meta/API dates are UTC while run.log lines are host-local (tz=UTC+2). Reconstruct lifecycle from decisions/rows.jsonl n_trades transitions vs the `n_closed=/n_open=` snapshot heartbeats. Signature of journaling-disconnected exits: trade leaves `/status`, `/trades` stays empty AND `n_closed=0` in every heartbeat → split-brain wiring, not exit-policy failure. Recipe: `references/paper-session-operations.md`.
-- Shell policy: `systemctl`/`ss`/`docker`/`python3 -c`/heredoc-python are permanently blocked in ctx_shell; use /proc forensics, curl probes, and jq instead.
 
 Fresh-start health check (first ~5 min of a new paper session — what "healthy startup" looks like, verified 2026-08-23):
 - Process: `ps aux | grep 'andromeda up'` → ~70%+ CPU and growing RSS means actively working; HTTP `GET /api/v1/ping` answering (even auth-gated) confirms the server loop.
