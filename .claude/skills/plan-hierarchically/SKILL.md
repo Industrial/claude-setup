@@ -15,7 +15,7 @@ Planning is the primary deliverable; implementation follows only after plan mate
 
 ## ID Workflow Integration
 When invoked via `/id` or `/id-plan`, this command serves as the PLAN-mode body of the ID Workflow.
-Obey `.claude/id-workflow/PROTOCOL.md` for mode declaration, write bans, and lane settings.
+Obey the `id-workflow` skill for write bans and lanes.
 
 ## Core Principles
 
@@ -44,9 +44,9 @@ Run in parallel where independent:
 - `maestro_task_list { state: "claimed" }` → in-flight ownership
 
 CLI complements:
-- `devenv shell -- maestro status --json`
-- `devenv shell -- maestro doctor`
-- `devenv shell -- maestro intake --paths <touched-paths>`
+- `maestro status --json`
+- `maestro doctor`
+- the blast radius of the touched paths (`vctx impact`), which sets the lane
 
 Read order after bootstrap:
 1. `.maestro/MAESTRO.md` → `.maestro/tasks/NOW.md` → active spec/mission
@@ -88,7 +88,7 @@ yourself. Subagents remain mandatory when recon would flood parent context
 
 #### 2a. Lock Scope
 Restate in one paragraph: goal, in-scope, out-of-scope, assumptions.
-Run intake: `devenv shell -- maestro intake --paths <comma-separated-paths>`
+Set the lane from the table in the `id-workflow` skill, with `vctx impact` on the touched paths.
 
 Route by lane:
 | Lane | Next step |
@@ -209,7 +209,7 @@ a `^---\n...\n^---\n` regex match before running any tool that parses it.
 #### Plan-check gate (CLI — no MCP tool)
 After the plan file exists and a task is materialized:
 ```
-devenv shell -- maestro plan check --task <tsk-id> --plan-file .maestro/missions/<slug>.plan.md
+maestro plan check --task <tsk-id> --plan-file .maestro/missions/<slug>.plan.md
 ```
 
 Fix `scope-widens`, `missing-proof`, `risk-class-too-low` before presenting.

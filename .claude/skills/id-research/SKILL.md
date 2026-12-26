@@ -1,43 +1,24 @@
 ---
 name: id-research
-description: >
-  ID RESEARCH mode: Gather sufficient context to plan (or debate-only loop).
-  Use when exploring a problem space before committing to a plan.
-tags: [id-workflow, research, exploration, context-gathering]
+description: ID RESEARCH mode. Evidence and competing hypotheses, read-only, no implementation.
+argument-hint: "[question or phenomenon]"
+tags: [id-workflow]
 ---
 
-# ID RESEARCH Mode
+# ID RESEARCH
 
-## Goal
-Gather enough context to plan (or enter debate-only loop).
+- Observe, rank hypotheses, run the cheapest disproof first (`scientific-method`).
+- Definitions, callers, blast radius: `vctx symbols | uses | deps | impact`. Library APIs: context7.
+  The web: searxng.
+- Separable strands go to `id-workflow:id-researcher` agents in one message, one narrow question
+  each. See "Briefing an agent" in `/id-execute`.
+- Inventories: script the scan and intersect it with `git ls-files`. Do not eyeball truncated output.
+- Read one exemplar of each pattern you will touch. Plans built on real shapes avoid rework.
+- Notes and probe scripts go in `.tmp/`.
 
-## Activities
-- Spike solutions to understand problem boundaries
-- Consult documentation, code, and existing patterns
-- Interview stakeholders or review requirements
-- Create proofs-of-concept for risky components
-- Identify unknowns and risks
+Produce, in dense bullets: phenomenon, baseline, constraints, named files, open questions. No code.
 
-## Writes
-None (pure learning mode)
+Leave when: you can name the files, the risks and the unknowns. Then PLAN. Stay as long as the user
+wants to debate.
 
-## Exit Criteria
-Sufficient context exists to:
-- Create a reasonable plan with acceptance criteria
-- OR determine this is a debate-only exploration (no implementation planned)
-
-Advance to:
-- PLAN (if implementation needed)
-- Or remain in RESEARCH for debate-only loops
-
-## Practical guidance (session-proven)
-- Inventory-type asks: script the scan (temp bash/python via execute_code or
-  /tmp script), don't eyeball truncated search output; always intersect with
-  `git ls-files` so generated/ignored state dirs (.devenv, .hermes) are
-  excluded from scope.
-- Read one exemplar per pattern family you'll touch before planning (e.g.
-  an existing assay suite when planning tests) — plans grounded in real
-  shapes avoid EXECUTE-phase rework.
-- Surface plan-breaking unknowns as an explicit user question at the end of
-  RESEARCH or inside PLAN (clarify tool): e.g. "app rewrites its own config —
-  symlink vs seed?" beats guessing and redoing.
+$ARGUMENTS

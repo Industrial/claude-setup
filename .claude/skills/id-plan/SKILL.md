@@ -1,41 +1,31 @@
 ---
 name: id-plan
-description: >
-  ID PLAN mode: Create Maestro/spec/plan artifacts only. Use when ready to 
-  specify what to build after research is complete.
-tags: [id-workflow, planning, specification, maestro]
+description: ID PLAN mode. A path-grounded plan with checkable criteria, then stop for approval.
+argument-hint: "[what to plan]"
+tags: [id-workflow]
 ---
 
-# ID PLAN Mode
+# ID PLAN
 
-## Goal
-Create Maestro/spec/plan artifacts only (no implementation code).
+Writable: `.maestro/**` and `.tmp/**`. The plan goes in `.maestro/missions/<slug>.plan.md`.
 
-## Deliverables
-- Maestro mission/spec files (`.maestro/specs/*.md`)
-- Maestro execution overlay (for heavy mode): `.maestro/missions/<slug>.execution.md`
-- Plan file: `.maestro/missions/<slug>.plan.md` (next to the execution overlay)
-- Machine-readable plan-check sibling: `.maestro/missions/<slug>.plan-check.yaml`
-  (`maestro plan check` validates THIS file, never the human `.plan.md`;
-  required keys `intendedFiles`, `proofSet: []`, `riskClass`). Contracts and
-  their `dw-*` criterion ids exist only after `task claim`, so the actual
-  plan-check invocation happens at wave-0 claim time, not during PLAN.
+| Lane | Artifact |
+|---|---|
+| tiny | acceptance criteria inline |
+| normal | `.maestro/specs/<slug>.md`, then `maestro task from-spec` |
+| heavy | `plan-hierarchically`: spec, mission, execution overlay |
 
-## Writes Allowed
-- `.maestro/**` (specs, missions, execution overlays, plan documents)
-- `history/<timestamp>-*.md` plan/ledger documents (established repo convention:
-  the user asks for dated plan artifacts here, e.g. inventories + test plans)
-- Specification files only
+- Every leaf has one intention, files you verified exist, criteria a command can check, and that
+  command. A plan that cites a file that does not exist is worse than none.
+- Name the test that will fail first for each behaviour.
+- State blast radius and rollback for a public API, a migration, auth, or anything deployed.
+- Split along revert boundaries: what would be reverted alone lands alone.
+- A genuinely open design: two or three `id-workflow:id-architect` agents on different framings, then
+  pick on the merits. Cheaper than iterating one plan five times.
+- `maestro plan check` reads `.maestro/missions/<slug>.plan-check.yaml` (`intendedFiles`,
+  `proofSet: []`, `riskClass`), never the human plan, and only once a task is claimed.
 
-## Exit Criteria
-Human has explicitly approved the plan (via chat approval).
-Plan must satisfy:
-- Clear acceptance criteria for each leaf task
-- File modifications are specified with purpose
-- Diagrams included where needed (flow, sequence, state, ERD)
-- Quality gates defined for each task
-- Dependencies and wave structure identified
+Leave when: you attacked your own plan (which leaf is most likely wrong?), presented it, and **the
+user approved it**. A partial or conditional yes is a revision request.
 
-Advance to EXECUTE only after explicit user approval. A `clarify` tool choice
-counting as approval must be unambiguous ("Approve — execute…"); treat any
-conditional or partial pick as a revision request instead.
+$ARGUMENTS

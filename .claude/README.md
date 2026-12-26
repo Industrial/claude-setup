@@ -24,7 +24,7 @@ harness/
     statusline.sh
 settings.json                      permissions, statusline, plugin declaration, skillOverrides
 mcp.json                           the six MCP servers, all Nix-installed binaries (see "MCP servers")
-commands/                          /id and friends — real files, 16 of them
+commands/                          only what has no skill of the same name (/mcp-debug)
 skills/                            every skill, one tree, 230 of them
 skills.manifest                    which of them carry a description in the roster
 ```
@@ -48,10 +48,10 @@ the plugin instead. Claude Code does **not** auto-install a declared plugin
 not-planned bug), so the plugin has to be installed once by hand. Until it is, there are no
 rails at all — that is the cost of the single-mechanism wiring.
 
-The seven `/id*` commands deliberately stay in `commands/` rather than moving into the plugin:
-plugin commands are namespaced, so `/id-execute` would become `/id-workflow:id-execute`.
-Commands are prose prompts with no enforcement value, so there is nothing to gain by moving them
-and a worse keystroke to lose.
+The `/id*` playbooks are skills (`skills/id/`, `skills/id-<mode>/`), not commands. Until 2026-12-26
+each existed as a command and as a thin skill, and **a skill wins over a command of the same name**, so
+the detailed commands (the four-lens review among them) never ran. There is one text per mode now, and
+`test-hooks.sh` fails when a command is shadowed again (nixos-dotfiles#947).
 
 ## MCP servers
 
@@ -133,41 +133,44 @@ Cursor enforces workflow with prose the agent agrees to follow. Claude Code has 
 prose does not: **PreToolUse hooks** (deny the tool call), **subagents with tool allowlists**
 (remove the capability), and a **statusline** (make state visible). So the ID workflow port is not a
 transliteration of the Cursor pack — it converts that pack's soft rails into hard ones and reads the
-pack itself, unforked, from `.cursor/commands/id-workflow/`.
+playbooks from `skills/id-*/SKILL.md`.
 
 ## Hooks
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
 | `block-native-tools.sh` | PreToolUse | Routes Read/Grep/Edit/Write/WebSearch/WebFetch to vctx, lean-ctx, searxng, context7 | `CLAUDE_ALLOW_NATIVE_TOOLS=1` |
-| `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable), routes shell to `ctx_shell`, requires `devenv shell --` when the routing hatch is open | routing only |
+| `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |
 | `id-mode-from-prompt.sh` | UserPromptSubmit | Sets ID mode when you type `/id…`, parses `lane:` and `tsk-` | — |
 | `session-scratch-dir.sh` | SessionStart | Creates `.tmp/` and overrides the harness `/tmp` scratchpad instruction | — |
 | `session-id-context.sh` | SessionStart | Re-injects mode/lane/task after resume or compaction | — |
 | `format-after-edit.sh` | PostToolUse | Formats what was just edited | — |
-| `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not lint or typecheck | `CLAUDE_SKIP_STOP_GATE=1` |
+| `stop-verify-gate.sh` | Stop | Refuses to end a turn on code that does not parse, lint, check or pass the suite beside it | `CLAUDE_SKIP_STOP_GATE=1` |
 | `vctx hook pre-tool-use` (vctx, wired in `settings.json`) | PreToolUse (reads, Bash, every MCP tool) | Refuses any call that would read a credential location of vctx's policy; see "Credentials" | none |
-| `test-hooks.sh` | — | The suite for all of the above: `bash plugins/id-workflow/hooks/test-hooks.sh` | — |
+| `test-hooks.sh` | — | The suite for all of the above: `bash ~/.claude/harness/plugins/id-workflow/hooks/test-hooks.sh` | — |
 
 Every hook above except one is restrictive — it denies a write, blocks a tool, confines a path.
 `stop-verify-gate.sh` is the exception and the only one that closes a loop: it makes the session
-verify its own work instead of asking it to. It runs `bun run oxlint` then `bun run typecheck`
-(~8s cold, ~0.1s when the changed files have not moved since the last green run), skips recon
-modes entirely, and hands control back after three blocks on an unchanged tree rather than
-spinning. It is deliberately not wired to `definitively run pre-commit`: those programs contain
+verify its own work instead of asking it to. By the type of the files that changed:
+
+| Changed | `lint` | `types` |
+|---|---|---|
+| `.ts`, `.js` and kin | `bun run oxlint` where defined | `bun run typecheck` where defined |
+| `.nix` | `nix-instantiate --parse` | `assay run` on the `*.assay.nix` beside it |
+| `.sh`, `.bash` | `bash -n` | |
+| `.rs`, `.vlt` | | `cargo check` in the crate |
+
+It judges the work tree the session is in (a linked worktree included), caches a green run per file
+content, skips recon modes, and hands control back after three blocks on an unchanged tree. A missing
+tool or one that takes over `CLAUDE_STOP_GATE_TIMEOUT` (120) seconds lets the turn end. It is deliberately not wired to `definitively run pre-commit`: those programs contain
 `llm:` nodes that would spawn a nested Claude to grade this one. Tests are an opt-in tier —
 `CLAUDE_STOP_GATE=lint,types,tests` — because a gate slow enough to annoy gets switched off.
 Set `CLAUDE_STOP_GATE_DEBUG=1` to trace cache hits.
 
 Hooks are snapshotted at session start. After editing one, restart Claude Code (`/hooks` shows what
 is currently loaded).
-
-One thing that did not survive the move to a system-wide install cleanly: `stop-verify-gate.sh`
-runs `bun run oxlint` and `bun run typecheck`, which exist only in a bun workspace that defines them, and nowhere
-else. In a Rust or Nix repository it finds no such scripts. It degrades quietly rather than
-blocking, but the gate is doing nothing there — making it stack-aware is outstanding work.
 
 ## ID workflow
 
@@ -178,7 +181,7 @@ nothing is restricted; a session that never types `/id` behaves like an unhooked
 ```
 /id            enter ORIENT and auto-route
 /id-orient   /id-research   /id-plan   /id-execute   /id-review   /id-ship
-bash plugins/id-workflow/hooks/id-state.sh show | set <MODE> [--lane L] [--task T] | clear
+bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh show | set <MODE> [--lane L] [--task T] | clear
 ```
 
 What each mode may write — enforced, not requested:
@@ -186,11 +189,11 @@ What each mode may write — enforced, not requested:
 | Mode | Writable |
 |---|---|
 | ORIENT, RESEARCH | `.tmp/**` |
-| PLAN | `.tmp/**`, `.maestro/**`, `.cursor/plans/**` |
+| PLAN | `.tmp/**`, `.maestro/**` |
 | REVIEW | `.tmp/**`, `.maestro/**` |
 | EXECUTE, SHIP | anything in the working tree |
 
-Known limit: the ban covers file-write **tools**. `ctx_shell` command strings are not inspected, so
+Known limit: the ban covers file-write **tools**. Shell command strings are not inspected, so
 a `sed -i` would slip through. That was a deliberate scope decision, not an oversight — guarding
 arbitrary shell reliably is harder than the hole is wide.
 
@@ -205,15 +208,12 @@ arbitrary shell reliably is harder than the hole is wide.
 | `id-review-lens` | haiku | none | REVIEW — four in parallel: ac, correctness, scope, tests |
 
 The read-only ones are read-only in their tool list, so the mode's write ban holds even if a prompt
-tries to talk them out of it. `ctx_shell` is present for git recon; lean-ctx itself refuses shell
-file-writes into the repo.
+tries to talk them out of it. They have Bash for git and the gates; that is prose, not a lock.
 
 ## Commands
 
-`commands/` holds all 16 entrypoints as real files — the seven `/id*` ones plus the escape
-hatches (`/quality`, `/skills`, `/agent`, `/debate`, `/plan-hierarchically`, `/pre-push`,
-`/activate`, `/mcp-debug`, `/new-skill`). They used to be symlinks into
-`.cursor/commands/`; see **Vendoring** below for why they are not any more.
+`commands/` holds only `/mcp-debug`. Every other `/name` is a skill. Do not add a command with the name
+of a skill: it would never run.
 
 ## Skills
 

@@ -59,7 +59,6 @@ core/
 │   │   └── SKILL.md
 │   ├── id-ship/
 │   │   └── SKILL.md
-│   └── id-lanes/
 │       └── SKILL.md
 ├── infrastructure/ # Infrastructure skills
 │   ├── id-effect-migration/

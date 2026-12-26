@@ -1,79 +1,36 @@
 ---
 name: id-execute
-description: >
-  ID EXECUTE mode: Implement contract-scoped code only. Use when building 
-  according to approved Maestro plan.
-tags: [id-workflow, execution, implementation, coding]
+description: ID EXECUTE mode. Implement one approved leaf inside its contract, test first.
+argument-hint: "[tsk-id or what to build]"
+tags: [id-workflow]
 ---
 
-# ID EXECUTE Mode
+# ID EXECUTE
 
-## Goal
-Implement contract-scoped code according to approved Maestro plan.
+1. Confirm the gate was passed: approval, or a request to plan and implement.
+2. Tracked work: `maestro task claim <id> --agent <name> --skip-worktree`, then
+   `maestro_contract_show`. If scope really grows, amend the contract; never widen silently.
+3. Work in a worktree of your own when the repo lands work by PR (see `/id-ship`).
+4. Each behaviour: `test-first`. Each surprise: `systematic-debugging`.
+5. No drive-by refactors. The diff reads as one intention. Small commits.
+6. Run the repo's gate and read its output. Take the command from the repo's AGENTS.md; in
+   `.dotfiles` it is `bin/dev test <target>` while working and `bin/dev check` before pushing.
+7. Tracked work: `maestro_evidence_record` after each gate, one per `dw-*` criterion.
+   `maestro task verify <id> --json` with `"verdict":"PASS"` is what unlocks shipping.
 
-## Activities
-- Claim Maestro tasks: `maestro task claim <id> --skip-worktree`
-- Implement only what's in the task contract
-- Record evidence after each quality gate (bind each contract `doneWhen dw-*`
-  id via `evidence record --criterion <id>`; mission-wide ACs land on the leaf
-  that proves them). Plain evidence rows sit below the high-risk witness bar:
-  `verdict request` prints Decision: HUMAN regardless — the gate that unlocks
-  shipping is `maestro task verify <id> --json` → `"verdict":"PASS"`.
-- Session-proven CLI mechanics (plan-check wants a machine-readable
-  `<slug>.plan-check.yaml`, NOT the human `.plan.md`; contracts/dw-ids exist
-  only post-claim): `references/maestro-cli-loop.md` under plan-hierarchically.
-- Ship completed work: `maestro task ship`
+## Briefing an agent
 
-## Writes Allowed
-- Contract-scoped code changes only
-- No modifications outside EXECUTE/SHIP modes
-- All changes must be within task boundaries defined in Maestro contract
+Leaves on disjoint files go to `id-workflow:id-implementer` agents in parallel. An agent knows only
+its brief, and everything it prints back stays in your context.
 
-## Exit Criteria
-For each leaf task:
-- Task is done (implementation complete)
-- Evidence recorded for all quality gates
-- Maestro verdict shows PASS
-- Task is shipped: `maestro task ship <id>`
+- One task per dispatch. Give the goal, the reason, the paths, the criteria, the gate command, and
+  what you already ruled out. Point at files; do not paste them.
+- State what it must not do: other sessions' files, pushes, hosts, anything outward-facing.
+- Choose the model on purpose: a cheap one for a complete spec in one or two files, the session's
+  for judgment. Too cheap costs more, because it takes more turns.
+- Ask for results in a file under `.tmp/` and a short summary with commands and exit codes.
+- Its report is a claim. Read the diff and rerun the gate before you build on it.
 
-When all tasks in current wave are shipped, advance to REVIEW.
+Leave when: criteria met, evidence recorded, gate green. Then REVIEW.
 
-## Concurrent-agent discipline (shared working tree)
-
-When another agent commits into the same repo while you execute:
-
-1. **HEAD moves under you.** Re-run `git log --oneline -3` + `git status`
-   immediately before every commit; never assume your session-start snapshot.
-2. **Classify shared-file hunks before staging.** For every file both of you
-   touched (`git diff <shared-file>`), decide mine/foreign per hunk. If their
-   commit sweeps your staged hunks first (it happens), verify the swept
-   content is equivalent (`git show HEAD:<file>`) and shrink your remaining
-   path list instead of re-staging.
-3. **Commit by explicit path list only** (`git commit -m ... -- <paths>`),
-   never `git add -A`. Argument order matters: `-m` must precede `--`, or
-   git parses the message as pathspecs.
-4. **Foreign WIP breaks collection.** If the other agent's syntax-broken WIP
-   file makes full-suite collection ERROR, run your scoped gate with
-   `--ignore=<their test file>` and report the exclusion as foreign — do not
-   fix or touch their files.
-5. **Unique temp names for gate output.** Redirect pytest/ruff output INSIDE
-   devenv commands to a file, and make it unique per run
-   (`OUT=/tmp/gate_$$_<task>.txt`). A parallel agent overwrote a shared
-   `/tmp/w1gate.txt` mid-session and nearly produced a false green verdict.
-6. **Baseline is a snapshot, not a fact.** Capture Wave-0 failing test IDs,
-   but expect baseline reds to disappear/appear as the other agent lands;
-   compare against the CURRENT HEAD, not your morning notes.
-7. **Prune the index before pathspec commits.** A prior blocked hook run or
-   foreign staging leaves unrelated entries in the index; they ride into your
-   commit unless you `git restore --staged <foreign-paths>` first, then verify
-   with `git diff --cached --stat` that ONLY your paths remain.
-8. **Untracked dirs need explicit `git add`.** `git commit -m msg --
-   <untracked/path>` fails ("pathspec did not match") because commit takes
-   working-tree content of TRACKED paths only — add your new package/files
-   yourself, then prune anything else that staged along.
-9. **Hook stash/rollback can eat your edits.** The prek hook stashes working-
-   tree changes, runs gates, and restores; when it blocks mid-run it can
-   silently revert YOUR uncommitted edits made between attempts (a landed
-   ARCHITECTURE.md table vanished this way). After every blocked commit:
-   `git status` on your touched files + re-grep your last edit; re-apply and
-   re-commit if gone.
+$ARGUMENTS

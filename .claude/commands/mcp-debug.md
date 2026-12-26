@@ -1,3 +1,7 @@
+---
+description: How to use the step-through debugger MCP server (off by default).
+---
+
 The server is off by default: its instructions alone cost about 1.8k tokens in every
 session (nixos-dotfiles#945). Start Claude with it when you need it:
 

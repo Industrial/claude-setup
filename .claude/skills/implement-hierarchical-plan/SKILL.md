@@ -10,7 +10,7 @@ description: >-
 
 # Implement Hierarchical Plan
 
-Turn an approved [plan-hierarchically](../../commands/plan-hierarchically.md) artifact into shipped PRs. **Implementation is orchestration-first**: the parent agent dispatches parallel work; it does not implement wave tasks itself when subagents are available.
+Turn an approved [plan-hierarchically](../plan-hierarchically/SKILL.md) artifact into shipped PRs. **Implementation is orchestration-first**: the parent agent dispatches parallel work; it does not implement wave tasks itself when subagents are available.
 
 ## Skills to load first
 
@@ -258,7 +258,7 @@ Project into a 5-line delta; do not skip when the plan leaf lists unfamiliar pat
 
 ## See also
 
-- [plan-hierarchically](../../commands/plan-hierarchically.md) — planning phases 0–8
+- [plan-hierarchically](../plan-hierarchically/SKILL.md) — planning phases 0–8
 - [maestro](../SKILL.md) — repo-specific mission context
 - `~/.claude/skills/maestro-mission/SKILL.md` — mission decomposition
 - Example overlay: `.maestro/missions/fp-algebra.execution.md`
