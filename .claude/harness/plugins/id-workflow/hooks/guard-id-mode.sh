@@ -99,11 +99,11 @@ while IFS= read -r target || [ -n "$target" ]; do
 
     if [ "$mode" = "REVIEW" ]; then
         hint="Fixing a review finding is EXECUTE work; landing it is SHIP work.
-  /id-execute   (or: bash plugins/id-workflow/hooks/id-state.sh set EXECUTE)
-  /id-ship      (or: bash plugins/id-workflow/hooks/id-state.sh set SHIP)"
+  /id-execute   (or: bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh set EXECUTE)
+  /id-ship      (or: bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh set SHIP)"
     else
         hint="If the plan is approved and it is time to implement:
-  /id-execute   (or: bash plugins/id-workflow/hooks/id-state.sh set EXECUTE)"
+  /id-execute   (or: bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh set EXECUTE)"
     fi
 
     deny "[ID:$mode] blocks this write: $rel

@@ -687,11 +687,6 @@ name to `.claude/skills.manifest` and run
 |---|---|
 | `id-execute` | ID EXECUTE mode: Implement contract-scoped code only. Use when building  according to approved Maestro plan. |
 
-## `id-lanes_`
-
-| Skill | What it covers |
-|---|---|
-| `id-lanes` | ID lane routing rules: determines how to route tasks based on size and clarity. Use with maestro intake to set appropriate lane (tiny/normal/heavy). |
 
 ## `id-orient_`
 

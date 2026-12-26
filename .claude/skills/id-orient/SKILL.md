@@ -1,34 +1,20 @@
 ---
 name: id-orient
-description: >
-  ID ORIENT mode: Sharpen the ask, pick skills and agent, set lane.
-  Use when starting a new task or when needing to clarify requirements.
-tags: [id-workflow, orient, planning, clarification]
+description: ID ORIENT mode. Sharpen the ask, pick skills, set the lane. No writes.
+argument-hint: "[the ask]"
+tags: [id-workflow]
 ---
 
-# ID ORIENT Mode
+# ID ORIENT
 
-## Goal
-Sharpen the ask; pick skills and agent; set lane.
+1. Restate the ask in one sentence, in its sharpest correct form. Name what would make it done.
+2. Name the files in play (`vctx symbols`, `search`). More than a few files to read: send an
+   `id-workflow:id-researcher`.
+3. Pick the few skills that change the outcome. Say which.
+4. Set the lane with the table in `id-workflow`, and give the reason.
+5. Ask only what the code cannot answer and what would change the work.
 
-## Steps
-1. Restate the ask in its sharpest correct form (use `/quality`)
-2. Review available skills; list which are relevant vs which will be used
-3. Select agent rule: researcher | architect | implementer | reviewer
-4. Set lane via `maestro intake` or estimation (see lanes skill)
-5. Load ID protocol hard rails
+Leave when: the ask is one sentence, the files are named, the lane has a reason. Then EXECUTE for a
+clear `tiny`, RESEARCH otherwise.
 
-## Writes
-None (preparation mode only)
-
-## Exit Criteria
-Satisfy orient-exit checklist:
-- Ask is sharpened to its most correct form
-- Relevant skills have been considered and selected
-- Agent rule is chosen based on task type
-- Lane is set (tiny/normal/heavy)
-- ID protocol constraints are understood
-
-Then:
-- `tiny` + clear → brief RESEARCH or EXECUTE if files known
-- else → RESEARCH
+$ARGUMENTS

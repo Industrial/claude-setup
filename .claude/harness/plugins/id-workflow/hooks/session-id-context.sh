@@ -36,20 +36,18 @@ case "$mode" in
     *)               writes="unknown" ;;
 esac
 
-# A project that carries its own copy of the ID pack (.claude/id-workflow/)
-# wins. Projects without one fall back to the copy vendored into the payload —
-# without it, a system-wide /id-* would name a playbook that is not there.
-pack=".claude/id-workflow"
-[ -d "$repo/$pack" ] || pack="$HOME/.claude/id-workflow"
+# The playbooks are the id-* skills. A skill shadows a command of the same name, so there
+# is one text per mode (nixos-dotfiles#947).
+skills="$HOME/.claude/skills"
 
 ctx="ID workflow is ENGAGED — this session is mid-pipeline.
 
   mode: $mode
   lane: ${lane:-unset}
   task: ${task:-none claimed}
-  may write: $writes  (enforced by plugins/id-workflow/hooks/guard-id-mode.sh)
+  may write: $writes  (enforced by ~/.claude/harness/plugins/id-workflow/hooks/guard-id-mode.sh)
 
-Resume where the pipeline left off. Declare '[ID:$mode] lane:${lane:-?}' as the first line of every reply. Playbook: $pack/modes/$mode_lc.md. Rails: $pack/PROTOCOL.md. Satisfy the mode's exit checklist before advancing; do not enter EXECUTE without the human gate. Run '/id-<mode>' to move, or 'bash plugins/id-workflow/hooks/id-state.sh clear' if the work is finished and ID should disengage."
+Resume where the pipeline left off. Start a reply with '[ID:<MODE>] lane:<lane>' when either changes. Playbook: $skills/id-$mode_lc/SKILL.md. Rails: $skills/id-workflow/SKILL.md. Meet the playbook's exit criteria before advancing; do not enter EXECUTE without the human gate. Run '/id-<mode>' to move, or 'bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh clear' if the work is finished and ID should disengage."
 
 jq -nc --arg ctx "$ctx" \
     '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$ctx}}'

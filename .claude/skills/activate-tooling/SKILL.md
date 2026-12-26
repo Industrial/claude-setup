@@ -6,7 +6,7 @@ description: >-
 
 # activate-tooling
 
-Checklist (from `.claude/commands/activate.md`):
+Checklist:
 
 1. **LeanCTX:** `devenv shell -- lean-ctx cheatsheet` (daily workhorse: read/search/edit/shell/tree).
 2. **Code index:** `mcp__vctx__index` brings vctx's code index up to date (queries refuse a stale one).

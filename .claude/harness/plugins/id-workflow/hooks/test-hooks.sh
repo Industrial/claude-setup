@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Table-driven tests for the .claude hook layer.
 #
-#   bash plugins/id-workflow/hooks/test-hooks.sh
+#   bash ~/.claude/harness/plugins/id-workflow/hooks/test-hooks.sh
 #
 # Covers: out-of-tree write ban, ID mode write ban per mode, every write-tool
 # argument shape, both escape hatches, prompt-driven mode entry, session
@@ -290,6 +290,45 @@ fi
 rm -f "$gate_probe"
 rm -rf "$gate_repo/.tmp/stop-gate"
 expect 0 "$(gate_exit '{}')" "no changed source files is a no-op"
+
+# Nix, shell and Rust (#947). The wrapper stub stands in for bin/with-devenv; assay and cargo
+# are stubs that fail on a marker, so the suite needs neither.
+gate_exit_nix() { gate_exit "$1" CLAUDE_STOP_GATE_TIMEOUT="${2:-20}"; }
+mkdir -p "$gate_repo/bin" "$gate_repo/mod" "$gate_repo/crate/src" "$gate_fx/tools"
+printf '#!/bin/sh\nPATH="%s:$PATH" exec "$@"\n' "$gate_fx/tools" > "$gate_repo/bin/with-devenv"
+printf '#!/bin/sh\n! grep -q BROKEN "$2"\n' > "$gate_fx/tools/assay"
+printf '#!/bin/sh\ngrep -q SLOW src/main.rs && sleep 30\n! grep -q BROKEN src/main.rs\n' > "$gate_fx/tools/cargo"
+chmod +x "$gate_repo/bin/with-devenv" "$gate_fx/tools/assay" "$gate_fx/tools/cargo"
+printf 'if true; then\n' > "$gate_repo/mod/x.sh"
+expect 2 "$(gate_exit_nix '{}')" "a shell syntax error blocks"
+rm "$gate_repo/mod/x.sh"
+if command -v nix-instantiate >/dev/null 2>&1; then
+    printf '{ a = ; }\n' > "$gate_repo/mod/x.nix"
+    expect 2 "$(gate_exit_nix '{}')" "a Nix syntax error blocks"
+fi
+printf '{ a = 1; }\n' > "$gate_repo/mod/x.nix"
+expect 0 "$(gate_exit_nix '{}')" "a Nix file that parses and has no suite passes"
+printf '# BROKEN\n{ }\n' > "$gate_repo/mod/x.assay.nix"
+expect 2 "$(gate_exit_nix '{}')" "a failing assay suite beside it blocks"
+printf '{ }\n' > "$gate_repo/mod/x.assay.nix"
+expect 0 "$(gate_exit_nix '{}')" "a passing suite releases the turn"
+printf '[package]\n' > "$gate_repo/crate/Cargo.toml"
+printf '// BROKEN\n' > "$gate_repo/crate/src/main.rs"
+expect 2 "$(gate_exit_nix '{}')" "a crate that does not check blocks"
+printf '// SLOW BROKEN\n' > "$gate_repo/crate/src/main.rs"
+expect 0 "$(gate_exit_nix '{}' 1)" "a check that times out lets the turn end"
+printf 'fn main() {}\n' > "$gate_repo/crate/src/main.rs"
+expect 0 "$(gate_exit_nix '{}')" "a crate that checks passes"
+git -C "$gate_repo" add -A >/dev/null 2>&1
+git -C "$gate_repo" -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm base
+git -C "$gate_repo" worktree add -q "$gate_fx/linked" -b linked
+printf 'if true; then\n' > "$gate_fx/linked/mod/x.sh"
+expect 2 "$(gate_exit_nix "{\"cwd\":\"$gate_fx/linked/mod\"}")" "work in a linked worktree is judged there"
+expect 0 "$(gate_exit_nix '{}')" "and the main checkout is judged by its own files"
+git -C "$gate_repo" worktree remove --force "$gate_fx/linked"
+rm -rf "$gate_repo/mod" "$gate_repo/crate" "$gate_repo/bin" "$gate_repo/.tmp/stop-gate"
+git -C "$gate_repo" add -A >/dev/null 2>&1
+git -C "$gate_repo" -c user.name=t -c user.email=t@example.invalid -c core.hooksPath=/dev/null commit -qm clean
 
 # Roster invariants are not tested here. There is no sync script any more: every
 # skill lives in .claude/skills/ and roster membership is a flag, set in
@@ -710,5 +749,27 @@ else
     bad "CLAUDE.md and rules route code questions to vctx, not roam" "rules/roam-code.md exists, or roam_context routing remains"
 fi
 echo
+
+echo "ID playbooks: one text per mode, no dead references (#947)"
+sk="$repo/.claude/skills"
+for c in "$repo"/.claude/commands/*.md; do
+    n="$(basename "$c" .md)"
+    if [ -e "$sk/$n/SKILL.md" ]; then bad "command $n is shadowed by a skill" "$c"; else ok "command $n is not shadowed by a skill"; fi
+done
+for m in orient research plan execute review ship; do
+    if [ -s "$sk/id-$m/SKILL.md" ]; then ok "id-$m has a playbook"; else bad "id-$m has a playbook" missing; fi
+done
+for a in $(grep -rhoE 'id-workflow:id-[a-z-]+[a-z]' "$sk"/id*/SKILL.md | sort -u); do
+    if [ -f "$repo/.claude/harness/plugins/id-workflow/agents/${a#*:}.md" ]; then ok "agent $a exists"; else bad "agent $a exists" missing; fi
+done
+for r in $(grep -rhoE '~/\.claude/[A-Za-z0-9_./-]+\.(sh|md)' "$sk"/id*/SKILL.md "$repo"/.claude/harness/plugins/id-workflow/agents | sort -u); do
+    if [ -e "$repo/${r#\~/}" ]; then ok "$r exists"; else bad "$r exists" missing; fi
+done
+if grep -rnE 'maestro intake|commands/id-|id-workflow/PROTOCOL|ctx_(read|shell|patch)' "$sk"/id/SKILL.md "$sk"/id-*/SKILL.md >/dev/null; then
+    bad "the ID playbooks name no retired tool or file" "$(grep -rnE 'maestro intake|commands/id-|id-workflow/PROTOCOL|ctx_(read|shell|patch)' "$sk"/id/SKILL.md "$sk"/id-*/SKILL.md)"
+else
+    ok "the ID playbooks name no retired tool or file"
+fi
+
 printf 'passed %d, failed %d\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

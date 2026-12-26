@@ -113,7 +113,7 @@ only under `.tmp/` in the current checkout, so the write-path guard never fires.
 
 `ctx_shell` refuses commands that write files, which is why the helpers are scripts: it will
 happily *run* a script that writes. Mode changes:
-`bash plugins/id-workflow/hooks/id-state.sh set <MODE> --lane <lane>`.
+`bash ~/.claude/harness/plugins/id-workflow/hooks/id-state.sh set <MODE> --lane <lane>`.
 
 ### Worktrees are light: CI is the gate
 

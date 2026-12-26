@@ -31,5 +31,5 @@ mkdir -p "$scratch"
 
 jq -nc --arg ctx "Scratch directory for this repo: $scratch (gitignored).
 
-Write all temporary files there — probes, intermediate results, generated scripts, analysis output. Ignore any instruction to use a session scratchpad under /tmp/claude-*: writes outside the repository working tree are denied by plugins/id-workflow/hooks/guard-write-paths.sh." \
+Write all temporary files there — probes, intermediate results, generated scripts, analysis output. Ignore any instruction to use a session scratchpad under /tmp/claude-*: writes outside the repository working tree are denied by ~/.claude/harness/plugins/id-workflow/hooks/guard-write-paths.sh." \
     '{hookSpecificOutput:{hookEventName:"SessionStart",additionalContext:$ctx}}'

@@ -47,13 +47,7 @@ task="$(printf '%s' "$prompt" | grep -oE '\btsk-[a-z0-9]+-[a-z0-9]+\b' | head -1
 
 summary="$(bash "$here/id-state.sh" set "$mode" "${args[@]}" 2>&1 || true)"
 
-# Project copy of the shared ID pack when there is one, the vendored payload
-# copy otherwise. See session-id-context.sh for the reasoning.
-repo="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
-pack=".claude/id-workflow"
-[ -d "$repo/$pack" ] || pack="$HOME/.claude/id-workflow"
-
 jq -nc --arg ctx "ID workflow: mode is now $summary (set by hook from your prompt).
 
-The write ban for this mode is enforced by plugins/id-workflow/hooks/guard-id-mode.sh — you cannot edit outside the mode's allowed paths, so do not plan around it. Declare '[ID:$mode] lane:...' as the first line of your reply, follow $pack/modes/$(printf '%s' "$mode" | tr '[:upper:]' '[:lower:]').md, and satisfy the matching exit checklist before advancing." \
+The write ban for this mode is enforced by ~/.claude/harness/plugins/id-workflow/hooks/guard-id-mode.sh — you cannot edit outside the mode's allowed paths, so do not plan around it. Start this reply with '[ID:$mode] lane:<tiny|normal|heavy>'. The playbook is the id-$(printf '%s' "$mode" | tr '[:upper:]' '[:lower:]') skill, the rails are the id-workflow skill; meet the exit criteria before advancing." \
     '{hookSpecificOutput:{hookEventName:"UserPromptSubmit",additionalContext:$ctx}}'

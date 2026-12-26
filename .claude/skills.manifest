@@ -109,6 +109,9 @@
 
 # --- workflow rails ---------------------------------------------------------
 id-workflow
+test-first
+verify-before-done
+systematic-debugging
 plan-hierarchically
 implement-hierarchical-plan
 scientific-method
