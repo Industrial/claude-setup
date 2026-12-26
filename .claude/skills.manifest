@@ -113,28 +113,13 @@ test-first
 verify-before-done
 systematic-debugging
 plan-hierarchically
-implement-hierarchical-plan
 scientific-method
 maestro
-new-skill
-skill-library
 ticket-lifecycle
 
 # --- nix and this machine ---------------------------------------------------
-nix-and-flakes
-nixos-docs
-nixos-managing
-nixos-deploy-rs
-nixos-fleet-management
-nixos-media-service-creation
-devenv-troubleshooting
-devenv-submodule-handling
-devenv-tool-update
-assay-run-tests
 
 # --- rust -------------------------------------------------------------------
-rust-devenv
-rust-assay-compilation-fixes
 fleet-rust-tooling
 
 # --- trading and research ---------------------------------------------------
@@ -146,21 +131,5 @@ fleet-rust-tooling
 # additions — falsifier and wealth-controller — whose doctrine the Solana
 # engine's W4 and W5 port. The other two orphans (agent_skill_library,
 # andromeda-backtest-tuning) were never rostered there and are name-only here.
-andromeda-development
 
 # --- typescript, effect, web ------------------------------------------------
-effect.ts-fundamentals
-effect.ts-architect
-effect.ts-data-modeling
-effect.ts-react
-effect.ts-testing
-mikro-orm-fundamentals
-mikro-orm-entities
-mikro-orm-querying
-mikro-orm-persistence
-mikro-orm-migrations
-logto-nextjs-app-router
-logto-management-api
-nextjs16-skills
-next-best-practices
-next-cache-components

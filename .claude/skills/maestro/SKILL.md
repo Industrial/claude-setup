@@ -74,11 +74,7 @@ First claim: `tsk-mpsu3z87-xy3w58` (`domain-spec`).
 
 ## Elixir implementation coupling
 
-Definitively code lives in `definitively/`. For domain/OTP work, also load:
-
-- `.claude/skills/elixir-core`
-- `.claude/skills/elixir-otp-design`
-- `.claude/skills/elixir-testing` (when editing `test/`)
+Definitively code lives in `definitively/`.
 
 Verify: `moon run definitively:format definitively:compile definitively:lint definitively:test` then `maestro task verify <tsk-id>`.
 

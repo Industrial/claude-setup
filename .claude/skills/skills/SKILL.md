@@ -36,8 +36,8 @@ missing is the description that would have let you match it. So:
 - When a name looks plausibly relevant but you cannot tell from the name alone,
   read its frontmatter before deciding:
   `head -14 "${CLAUDE_PROJECT_DIR}/.claude/skills/<name>/SKILL.md"`
-- To search by topic rather than guess at names, invoke **`skill-library`**. That
-  is its entire job, and it holds the current recipes.
+- To search by topic rather than guess at names, search the descriptions:
+  `grep -l -i '<topic>' "${CLAUDE_PROJECT_DIR}"/.claude/skills/*/SKILL.md`.
 - `${CLAUDE_PROJECT_DIR}/.claude/skills.manifest` lists exactly which skills are
   rostered; everything else in `.claude/skills/` is name-only.
 
@@ -61,9 +61,9 @@ During **ORIENT** mode of the ID workflow:
 ## When nothing fits
 
 Before reporting that no skill covers the task, do one pass through
-`skill-library` searching descriptions by topic. The roster is budget-rationed,
+the skill descriptions by topic (the `grep` above). The roster is budget-rationed,
 not a statement about what exists — a silent name is still a skill. If a genuine
-gap remains after that pass, `new-skill` is how you close it.
+gap remains after that pass, say so: a new skill is the user's call.
 
 ## Example Output
 When asked to select skills for a task, you might respond:
@@ -71,7 +71,6 @@ When asked to select skills for a task, you might respond:
 Reviewed skills:
 - id-workflow
 - id-orient
-- new-skill
 - quality
 - plan-hierarchically
 
