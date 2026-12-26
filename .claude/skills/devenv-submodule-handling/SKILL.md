@@ -1,5 +1,10 @@
 ---
 name: devenv-submodule-handling
+paths:
+  - "**/devenv.nix"
+  - "**/devenv.yaml"
+  - "**/devenv.lock"
+  - "**/devenv-modules/**"
 description: Handle devenv environments when using git submodules (e.g. a vendored `.claude-setup` or any submodule devenv imports from) to avoid "not tracked by Git" errors.
 ---
 

@@ -1,4 +1,7 @@
 ---
+paths:
+  - "**/*.nix"
+  - "**/flake.lock"
 id: nixos-fleet-management
 name: nixos-fleet-management
 description: >-

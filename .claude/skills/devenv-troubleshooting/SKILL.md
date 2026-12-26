@@ -1,5 +1,10 @@
 ---
 name: devenv-troubleshooting
+paths:
+  - "**/devenv.nix"
+  - "**/devenv.yaml"
+  - "**/devenv.lock"
+  - "**/devenv-modules/**"
 description: Troubleshooting devenv shell integration issues, particularly dotenv module conflicts and package resolution problems
 ---
 

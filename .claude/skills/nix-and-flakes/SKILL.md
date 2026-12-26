@@ -1,5 +1,8 @@
 ---
 name: nix-and-flakes
+paths:
+  - "**/*.nix"
+  - "**/flake.lock"
 description: Comprehensive NixOS, Nix Flakes, Home Manager, and nix-darwin skill. Covers declarative system configuration, reproducible environments, package management, and cross-platform Nix workflows. Activate for any Nix/NixOS/Flakes/Home-Manager/nix-darwin tasks.
 ---
 

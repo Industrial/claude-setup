@@ -1,5 +1,14 @@
 ---
 name: rust-devenv
+paths:
+  - "**/devenv.nix"
+  - "**/devenv.yaml"
+  - "**/devenv.lock"
+  - "**/devenv-modules/**"
+  - "**/*.rs"
+  - "**/*.vlt"
+  - "**/Cargo.toml"
+  - "**/rust-toolchain.toml"
 description: >-
   Rust toolchain and dev environment on NixOS via devenv.nix — rust-overlay channels,
   toolchainFile, Moon/prek/treefmt, sccache/mold, bindgen, LD_LIBRARY_PATH, and

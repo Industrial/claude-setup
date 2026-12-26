@@ -1,5 +1,7 @@
 ---
 name: andromeda-development
+paths:
+  - "**/andromeda/**"
 description: Best practices for developing in the Andromeda codebase including configuration management, strategy purity constraints, verification procedures, and the services/DI architecture (normative doc python/andromeda/ARCHITECTURE.md).
 category: development
 ---

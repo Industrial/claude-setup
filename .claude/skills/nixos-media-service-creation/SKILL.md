@@ -1,5 +1,7 @@
 ---
 name: nixos-media-service-creation
+paths:
+  - "**/features/media/**"
 description: Create proper NixOS service modules for media applications following Industrial NixOS dotfiles patterns.
 ---
 

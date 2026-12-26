@@ -1,5 +1,8 @@
 ---
 name: nixos-managing
+paths:
+  - "**/*.nix"
+  - "**/flake.lock"
 description: Use when managing NixOS systems — rebuilding, configuring, deploying, installing, or building images. Covers flakes, modules, secret management, VM management, disk imaging, remote deployment, and common anti-patterns to avoid.
 ---
 

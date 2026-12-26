@@ -1,5 +1,8 @@
 ---
 name: nixos-deploy-rs
+paths:
+  - "**/*.nix"
+  - "**/flake.lock"
 description: >-
   Deploy NixOS fleets with deploy-rs on a unified flake. Use when adding
   deploy.nodes, magicRollback, interactiveSudo, root flake unification,
