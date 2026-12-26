@@ -1,5 +1,8 @@
 ---
 name: refactor-into-libs
+paths:
+  - "**/package.json"
+  - "**/libs/**"
 description: >
   Move code from an app (or another package) into an existing or new
   `libs/*` bun workspace package in this monorepo — deciding whether to

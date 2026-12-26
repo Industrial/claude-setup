@@ -65,7 +65,7 @@
 #
 # THE CEILING IS NOW PINNED, NOT INFERRED. As of 2026-10-09 settings.json sets
 #
-#     "env": { "SLASH_COMMAND_TOOL_CHAR_BUDGET": "30000" }
+#     "env": { "SLASH_COMMAND_TOOL_CHAR_BUDGET": "20000" }
 #
 # because the default budget scales with the model's context window — so the
 # ~21,000 figure above was never a property of the roster, only of whichever
@@ -97,6 +97,13 @@
 # generic Playwright guidance, design taste. Those were deleted outright — the
 # roster is for things the model cannot derive, not lessons it does not need.
 #
+# PATH-SCOPED SKILLS (2026-12-26, nixos-dotfiles#945). A skill with `paths:` in its
+# frontmatter is on the roster only once a matching file is touched, so the Nix,
+# Rust, devenv, Effect and Next skills cost nothing in a session that never opens
+# such a file. They stay listed here. Prefer `paths:` to name-only for anything tied
+# to a file type. The same change lowered the budget to 20000 and made name-only
+# twelve skills that no transcript since 2026-11-20 ever invoked.
+#
 # To promote a skill: add its directory name below AND delete its entry from
 # `skillOverrides` in settings.json. To demote: the reverse. Nothing moves.
 
@@ -104,18 +111,12 @@
 id-workflow
 plan-hierarchically
 implement-hierarchical-plan
-agent-role-selection
-debate-mode
 scientific-method
 activate-tooling
 maestro
 new-skill
 skill-library
 ticket-lifecycle
-pre-push-ci
-improve-test-coverage
-definitively-programs
-mcp-tool-selection
 lean-ctx
 
 # --- nix and this machine ---------------------------------------------------
@@ -133,7 +134,6 @@ assay-run-tests
 # --- rust -------------------------------------------------------------------
 rust-devenv
 rust-assay-compilation-fixes
-rust-benchmark-ci
 fleet-rust-tooling
 
 # --- trading and research ---------------------------------------------------
@@ -146,10 +146,6 @@ fleet-rust-tooling
 # engine's W4 and W5 port. The other two orphans (agent_skill_library,
 # andromeda-backtest-tuning) were never rostered there and are name-only here.
 andromeda-development
-andromeda-autoresearch
-andromeda-dream
-andromeda-falsifier
-andromeda-wealth-controller
 
 # --- typescript, effect, web ------------------------------------------------
 effect.ts-fundamentals

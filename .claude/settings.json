@@ -7,7 +7,7 @@
     "typescript-lsp@claude-plugins-official": false
   },
   "env": {
-    "SLASH_COMMAND_TOOL_CHAR_BUDGET": "30000"
+    "SLASH_COMMAND_TOOL_CHAR_BUDGET": "20000"
   },
   "extraKnownMarketplaces": {
     "claude-obsidian-marketplace": {
@@ -260,10 +260,15 @@
     "activate": "name-only",
     "adding-docker": "name-only",
     "agent": "name-only",
+    "agent-role-selection": "name-only",
     "agent_skill_library": "name-only",
     "ai-agents-ui-skills": "name-only",
     "ai-sdk-6-skills": "name-only",
+    "andromeda-autoresearch": "name-only",
     "andromeda-backtest-tuning": "name-only",
+    "andromeda-dream": "name-only",
+    "andromeda-falsifier": "name-only",
+    "andromeda-wealth-controller": "name-only",
     "api-gleam": "name-only",
     "architecture-doc-authoring": "name-only",
     "architecture-patterns": "name-only",
@@ -288,8 +293,10 @@
     "ddd-strategic-design": "name-only",
     "ddd-tactical-patterns": "name-only",
     "debate": "name-only",
+    "debate-mode": "name-only",
     "decision-matrix": "name-only",
     "definitively-agent-config": "name-only",
+    "definitively-programs": "name-only",
     "dev-caches-cleanup": "name-only",
     "diagram-design": "name-only",
     "disk-audit": "name-only",
@@ -366,10 +373,12 @@
     "id-review": "name-only",
     "id-ship": "name-only",
     "impact-effort": "name-only",
+    "improve-test-coverage": "name-only",
     "inversion": "name-only",
     "issue-trees": "name-only",
     "json-render-react": "name-only",
     "ladder-of-inference": "name-only",
+    "lighter-market-loop": "name-only",
     "literature-search-arxiv": "name-only",
     "literature-search-openalex": "name-only",
     "logto-open-source-auth-infrastructure": "name-only",
@@ -384,6 +393,7 @@
     "maestro-task": "name-only",
     "maestro-verify": "name-only",
     "mcp-server-skills": "name-only",
+    "mcp-tool-selection": "name-only",
     "next-upgrade": "name-only",
     "nextjs-react-typescript": "name-only",
     "nixos-codebase-analysis": "name-only",
@@ -396,6 +406,7 @@
     "playwright-migration": "name-only",
     "playwright-pom": "name-only",
     "pre-push": "name-only",
+    "pre-push-ci": "name-only",
     "prism-3way": "name-only",
     "prism-discover": "name-only",
     "prism-full": "name-only",
@@ -407,6 +418,7 @@
     "reinforcing-feedback-loop": "name-only",
     "release-engineering": "name-only",
     "responsive-testing": "name-only",
+    "rust-benchmark-ci": "name-only",
     "saga-orchestration": "name-only",
     "scienceskillscommon": "name-only",
     "second-order-thinking": "name-only",
@@ -434,5 +446,14 @@
     "padding": 0,
     "type": "command"
   },
-  "tui": "fullscreen"
+  "tui": "fullscreen",
+  "subagentPromptCacheTtl": "1h",
+  "autoCompactWindow": 400000,
+  "claudeMdExcludes": [
+    "**/.tmp/*-src/AGENTS.md",
+    "**/.tmp/*-src/CLAUDE.md"
+  ],
+  "disabledMcpjsonServers": [
+    "mcp-debugger"
+  ]
 }

@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "mcp-debugger": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@debugmcp/mcp-debugger@0.27.0",
+        "stdio",
+        "--log-level",
+        "debug",
+        "--log-file",
+        ".tmp/debug-mcp-server.log"
+      ],
+      "autoApprove": [
+        "create_debug_session",
+        "set_breakpoint",
+        "get_variables"
+      ]
+    }
+  }
+}

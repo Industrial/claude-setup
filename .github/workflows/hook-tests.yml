@@ -41,3 +41,5 @@ jobs:
           vctx --version
       - name: test-hooks.sh
         run: bash .claude/harness/plugins/id-workflow/hooks/test-hooks.sh
+      - name: test-advisory-routing.sh
+        run: bash .claude/harness/plugins/id-workflow/hooks/test-advisory-routing.sh

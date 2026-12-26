@@ -1,5 +1,10 @@
 ---
 name: devenv-tool-update
+paths:
+  - "**/devenv.nix"
+  - "**/devenv.yaml"
+  - "**/devenv.lock"
+  - "**/devenv-modules/**"
 description: Update a tool defined in the nix/devenv-modules feature (e.g., moon).
 version: 1
 ---

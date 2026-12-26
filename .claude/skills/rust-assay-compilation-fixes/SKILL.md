@@ -1,5 +1,10 @@
 ---
 name: rust-assay-compilation-fixes
+paths:
+  - "**/*.rs"
+  - "**/*.vlt"
+  - "**/Cargo.toml"
+  - "**/rust-toolchain.toml"
 description: Fixes for common compilation errors in the Assay Rust codebase
 ---
 

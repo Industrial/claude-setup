@@ -25,15 +25,18 @@ cd "$(dirname "$0")"
 pass=0; fail=0
 
 # The hook reads .cwd to decide whether the devenv wrap applies. Without it
-# section 3 is skipped entirely and the devenv cases below pass as "allow" —
-# which is how this suite came to report two spurious failures. Walk up to the
-# nearest devenv.nix and pass that as the session cwd.
-repo_root="$(while [ ! -f devenv.nix ] && [ "$PWD" != / ]; do cd ..; done; pwd)"
-[ -f "$repo_root/devenv.nix" ] || printf 'warn: no devenv.nix above %s; devenv cases will fail\n' "$PWD"
+# section 3 is skipped entirely and the devenv cases below pass as "allow", so
+# the suite makes its own devenv project (it ran only inside one until 2026-12-26).
 
 # Fixtures for the large-file guard.
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
+repo_root="$tmpdir/repo"
+mkdir -p "$repo_root/bin"
+touch "$repo_root/devenv.nix"
+printf '#!/bin/sh\nexec "$@"\n' > "$repo_root/bin/with-devenv"
+chmod +x "$repo_root/bin/with-devenv"
+unset CLAUDE_PROJECT_DIR
 big="$tmpdir/big.log"
 small="$tmpdir/small.log"
 dd if=/dev/zero bs=1024 count=128 2>/dev/null | base64 > "$big"
@@ -114,11 +117,32 @@ echo "devenv requirement (toolchain only)"
 cmd "bare pytest"              'pytest -q'                         deny
 cmd "bare moon"                'moon run :test'                    deny
 cmd "wrapped pytest"           'devenv shell -- pytest -q'         SILENT
+cmd "wrapped by bin/with-devenv"  'bin/with-devenv cargo test'      SILENT
+cmd "wrapped after cd"            'cd /x && /r/bin/with-devenv cargo test' SILENT
+cmd "wrapped in a later segment"  'ls x; bin/with-devenv cargo test' SILENT
+cmd "bare after a wrapped one"    'bin/with-devenv cargo test && cargo run' deny
+cmd "bare after cd"               'cd rust && cargo test'            deny
+cmd "bare behind env and timeout" 'FOO=1 timeout 60 cargo test'      deny
+cmd "bare in a substitution"      'x=$(python3 -c 1)'                deny
+echo "devenv requirement: a mention is not a command (nixos-dotfiles#945)"
+cmd "name in a quoted argument"   'gh issue create --title "drop python3 and cargo here"' allow
+cmd "name in a multi-line quote"  "$(printf 'gh pr create --body "a\npython3 is mentioned\n"')" allow
+cmd "name in a heredoc body"      "$(printf 'cat > x <<EOF\npython3 foo\nEOF')" allow
+cmd "name as an argument"         'which python3'                    allow
+cmd "name in a comment"           'ls # then cargo test'             allow
+cmd "name inside a path"          'ls ~/.cargo/bin'                  allow
+cmd "maestro is a host tool"      'maestro --help'                   allow
 
 echo "safety rule (never bypassable)"
 cmd "git branch -D"            'git branch -D feature'             deny
 cmd "git branch --delete"      'git branch --delete feature'       deny
 cmd "git push :branch"         'git push origin :feature'          deny
+cmd "git push origin -d"          'git push origin -d x'             deny
+cmd "git push quoted :branch"     'git push origin ":x"'             deny
+cmd "git push +:branch"           'git push origin +:x'              deny
+cmd "push to an ssh url"          'git push -u git@github.com:o/r.git main' allow
+cmd "push src:dst"                'git push origin HEAD:refs/heads/x' allow
+cmd "push --dry-run"              'git push --dry-run origin main'   allow
 
 echo "escape hatch: routing off, safety on"
 export CLAUDE_ALLOW_NATIVE_TOOLS=1
