@@ -202,7 +202,7 @@ if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
             dump_size="$(wc -c < "$tok" 2>/dev/null || echo 0)"
             if [ "$dump_size" -gt "$DUMP_SIZE_CAP" ]; then
                 set +f
-                deny "Nothing ran — this command was refused before execution, so any side effect it also had (a push, a build, a redirect) did NOT happen. It would dump '$tok' ($(( dump_size / 1024 )) KB) into context via '$dumper'. Use ctx_read(path=\"$tok\", mode=\"signatures\") for the API surface, mode=\"map\" for structure, or mode=\"lines:N-M\" for a window; a bounded 'head -20' / 'tail -50' is allowed.${HATCH}"
+                deny "Nothing ran — this command was refused before execution, so any side effect it also had (a push, a build, a redirect) did NOT happen. It would dump '$tok' ($(( dump_size / 1024 )) KB) into context via '$dumper'. Use mcp__vctx__read(path=\"$tok\", mode=\"signatures\") for the outline or mode=\"lines:N-M\" for a window; a bounded 'head -20' / 'tail -50' is allowed.${HATCH}"
             fi
         done
     done <<< "$(printf '%s' "$dump_scan" | tr ';|&\n' '\n')"
@@ -231,44 +231,91 @@ fi
 # In .dotfiles on 2026-11-18 that reached 16+ concurrent `prek run -a` processes
 # and reverted 153 dirty files. Where the repo has the wrapper, suggest it.
 #
-# Accepted wrapped forms: `devenv shell -- …`, `bin/with-devenv …`,
-# `./bin/with-devenv …`, `.devenv/with-devenv …`, and an absolute path whose
-# first token ends in `/bin/with-devenv` (`/abs/repo/bin/with-devenv …`). Any
-# of these may follow one or more leading `cd <dir> && ` / `cd <dir>; `
-# prefixes, so `cd /abs/repo && bin/with-devenv …` is accepted too.
+#
+# (d) WHAT COUNTS AS A COMMAND. Only a word in command position: the first word of
+# a segment, after `VAR=x` assignments and wrappers such as `env`, `time` or
+# `timeout 60`. Until 2026-12-26 the names were searched for anywhere in the text,
+# so an issue body or a commit message that mentioned a tool was refused, and so
+# was `ls x; bin/with-devenv cargo test`, which is already wrapped. That was 582
+# refusals in the transcripts, each one a round trip that re-reads the whole
+# context (nixos-dotfiles#945). Quoted text and heredoc bodies are data and are
+# dropped before the split. `maestro` left the list: it comes from the host
+# (features/ai/maestro), not from the devenv.
 trimmed="$(printf '%s' "$command" | sed 's/^[[:space:]]*//')"
-wrap_rest="$trimmed"
-while :; do
-    case "$wrap_rest" in
-        cd[[:space:]]*)
-            wrap_next="$(printf '%s' "$wrap_rest" | sed -E "s/^cd[[:space:]]+(\"[^\"]*\"|'[^']*'|[^;&|[:space:]]+)[[:space:]]*(&&|;)[[:space:]]*//")"
-            [ "$wrap_next" = "$wrap_rest" ] && break
-            wrap_rest="$wrap_next"
-            ;;
-        *) break ;;
-    esac
-done
-case "$wrap_rest" in
-    "devenv shell --"*|"bin/with-devenv "*|"./bin/with-devenv "*|".devenv/with-devenv "*) exit 0 ;;
-esac
-wrap_first="${wrap_rest%%[[:space:]]*}"
-if [ "$wrap_first" != "$wrap_rest" ]; then
-    case "$wrap_first" in
-        /*/bin/with-devenv) exit 0 ;;
-    esac
-fi
+
+# The words in command position, one per line.
+command_words() {
+    printf '%s\n' "$1" | awk '
+        # Heredoc bodies are data.
+        {
+            if (delim != "") {
+                line = $0; sub(/^[ \t]+/, "", line)
+                if (line == delim) delim = ""
+                next
+            }
+            if (match($0, /<<-?[ \t]*[\042\047]?[A-Za-z_][A-Za-z0-9_]*[\042\047]?/)) {
+                delim = substr($0, RSTART, RLENGTH)
+                sub(/^<<-?[ \t]*/, "", delim); gsub(/[\042\047]/, "", delim)
+            }
+            text = text $0 "\n"
+        }
+        END {
+            # Quoted text is data; Q keeps its place so a quoted word is still a word.
+            n = length(text); out = ""; q = ""
+            for (i = 1; i <= n; i++) {
+                c = substr(text, i, 1)
+                if (q != "") {
+                    if (c == "\\" && q == "\"") { i++; continue }
+                    if (c == q) q = ""
+                    continue
+                }
+                if (c == "\\") {
+                    d = substr(text, ++i, 1)
+                    out = out (d == "\n" ? " " : "Q")
+                    continue
+                }
+                if (c == "\"" || c == "\047") { q = c; out = out "Q"; continue }
+                if (c == "#" && (out == "" || out ~ /[ \t\n]$/)) {
+                    while (i <= n && substr(text, i, 1) != "\n") i++
+                    c = "\n"
+                }
+                out = out c
+            }
+            gsub(/[;|&(){}`]/, "\n", out)
+            m = split(out, seg, "\n")
+            for (k = 1; k <= m; k++) {
+                w = split(seg[k], word, /[ \t]+/)
+                skip = 0
+                for (j = 1; j <= w; j++) {
+                    x = word[j]
+                    if (x == "") continue
+                    if (x ~ /^[A-Za-z_][A-Za-z0-9_]*=/ || x == "!") continue
+                    if (x ~ /^(env|time|command|exec|nohup|nice|then|do|else|if|while|until)$/) { skip = 1; continue }
+                    if (x == "timeout") { skip = 2; continue }
+                    if (skip && x ~ /^-/) continue
+                    if (skip == 2 && x ~ /^[0-9.]+[smhd]?$/) continue
+                    print x
+                    break
+                }
+            }
+        }'
+}
 
 hook_cwd="$(printf '%s' "$input" | jq -r '.cwd // empty')"
 repo="${CLAUDE_PROJECT_DIR:-${hook_cwd:-$PWD}}"
 
+words="$(command_words "$command")"
+
 if [ -f "$repo/devenv.nix" ] \
-    && { printf '%s' "$trimmed" | grep -Eq '(^|[;|&[:space:]])(moon|pytest|ruff|ty|uv|cargo|maestro|assay|treefmt|prek|freqtrade)([[:space:]]|$)' \
-        || printf '%s' "$trimmed" | grep -Eq '(^|[;|&[:space:]])python3?([[:space:]]|$)'; }; then
+    && printf '%s\n' "$words" | grep -Eqx '(moon|pytest|ruff|ty|uv|cargo|assay|treefmt|prek|freqtrade|python3?)'; then
     if [ -x "$repo/bin/with-devenv" ]; then
-        deny "Toolchain commands need the devenv toolchain and env (TMPDIR, LD_LIBRARY_PATH, NATS_URL=…:14222, PYTHONPATH). This repo provides it without entering the shell: bin/with-devenv $trimmed  (prefer this over 'devenv shell --', whose shell entry runs the repo's git hooks)${HATCH}"
+        deny "Nothing ran. Toolchain commands need the devenv toolchain and env (TMPDIR, LD_LIBRARY_PATH, NATS_URL=…:14222, PYTHONPATH). Put bin/with-devenv in front of the tool, wherever it stands in the command: bin/with-devenv cargo test, or cd DIR && /abs/repo/bin/with-devenv cargo test. (Prefer it over 'devenv shell --', whose shell entry runs the repo's git hooks.)${HATCH}"
     fi
-    deny "Toolchain commands must run inside the devenv shell, which supplies the pinned binaries and the env (TMPDIR, LD_LIBRARY_PATH, NATS_URL=…:14222, PYTHONPATH). Re-run as: devenv shell -- $trimmed${HATCH}"
+    deny "Nothing ran. Toolchain commands must run inside the devenv shell, which supplies the pinned binaries and the env (TMPDIR, LD_LIBRARY_PATH, NATS_URL=…:14222, PYTHONPATH). Put 'devenv shell --' in front of the tool.${HATCH}"
 fi
+
+# A wrapped command goes through the normal permission flow, with no decision here.
+if printf '%s\n' "$words" | grep -Eq '(^|/)(with-devenv|devenv)$'; then exit 0; fi
 
 # ---- 4. everything else: advise the compressed path, then allow --------------
 if [ "${CLAUDE_ALLOW_NATIVE_TOOLS:-0}" != "1" ]; then
