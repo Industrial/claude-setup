@@ -33,7 +33,9 @@ while IFS= read -r segment || [ -n "$segment" ]; do
         deny "Forbidden: never delete git branches (git branch -d/-D/--delete). Ask the user to delete branches manually. See SOUL.md and .hermes/hooks/block-git-branch-delete.sh."
     fi
 
-    if printf '%s' "$segment" | grep -Eq '\bgit[[:space:]]+push\b[^;|&]*(--delete\b|:[^[:space:];|&]+)'; then
+    # An empty source refspec (` :branch`) deletes; the colon of git@host:owner/repo or of
+    # src:dst does not.
+    if printf '%s' "$segment" | grep -Eq "\\bgit[[:space:]]+push\\b[^;|&]*([[:space:]]--delete\\b|[[:space:]]-[a-z]*d[a-z]*([[:space:]]|\$)|[[:space:]][\"']?\\+?:[^[:space:];|&]+)"; then
         deny "Forbidden: never delete remote git branches (git push --delete or git push :branch). Ask the user to delete branches manually. See SOUL.md and .hermes/hooks/block-git-branch-delete.sh."
     fi
 done <<< "$segments"

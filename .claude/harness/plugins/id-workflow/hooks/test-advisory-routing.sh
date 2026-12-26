@@ -137,6 +137,12 @@ echo "safety rule (never bypassable)"
 cmd "git branch -D"            'git branch -D feature'             deny
 cmd "git branch --delete"      'git branch --delete feature'       deny
 cmd "git push :branch"         'git push origin :feature'          deny
+cmd "git push origin -d"          'git push origin -d x'             deny
+cmd "git push quoted :branch"     'git push origin ":x"'             deny
+cmd "git push +:branch"           'git push origin +:x'              deny
+cmd "push to an ssh url"          'git push -u git@github.com:o/r.git main' allow
+cmd "push src:dst"                'git push origin HEAD:refs/heads/x' allow
+cmd "push --dry-run"              'git push --dry-run origin main'   allow
 
 echo "escape hatch: routing off, safety on"
 export CLAUDE_ALLOW_NATIVE_TOOLS=1
