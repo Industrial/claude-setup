@@ -19,6 +19,16 @@
 #   types  bun run typecheck  ~11s    biome check + tsgo -b --noEmit
 #   tests  moon run :test --affected --cache off   (opt in — slowest tier)
 #
+# Nix, shell and Rust/Voltaic (2026-12-26, nixos-dotfiles#947). Until then only
+# TypeScript was judged, so in a Nix/Rust repo this gate never ran at all:
+#   lint   bash -n on changed shell scripts, nix-instantiate --parse on changed .nix
+#   types  assay on the suites beside changed .nix files, cargo check in the crates
+#          of changed .rs/.vlt files
+# Tools run through the repo's bin/with-devenv when it has one. Always the MAIN
+# checkout's copy: running it inside a linked worktree rewrites the shared git
+# hooks. Each tool gets CLAUDE_STOP_GATE_TIMEOUT seconds (120); a timeout is an
+# infrastructure problem and lets the turn end.
+#
 # Tests are off by default on purpose. A gate slow enough to be annoying gets
 # turned off within a day, and lint+types already catches the dominant failure
 # mode: "Claude said done" on code that does not compile. Tests stay where they
@@ -45,18 +55,21 @@ if [ "$(printf '%s' "$input" | jq -r '.stop_hook_active // false' 2>/dev/null)" 
 fi
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-repo="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+# The session's current directory first: work happens in linked worktrees, while
+# CLAUDE_PROJECT_DIR stays at the main checkout and may be dirty with someone else's edits.
+cwd="$(printf '%s' "$input" | jq -r '.cwd // empty' 2>/dev/null)"
+repo="$(git -C "${cwd:-/nonexistent}" rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$repo" ] || repo="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 cd "$repo" 2>/dev/null || exit 0
 
 # Infrastructure checks — every one of these fails open.
 command -v git >/dev/null 2>&1 || exit 0
 command -v jq  >/dev/null 2>&1 || exit 0
-command -v bun >/dev/null 2>&1 || exit 0
 git rev-parse --is-inside-work-tree >/dev/null 2>&1 || exit 0
 
 # Recon modes produce no code, so there is nothing to verify. EXECUTE, SHIP and
 # a disengaged ID session all gate normally.
-state="$repo/.tmp/id/state.json"
+state="${CLAUDE_PROJECT_DIR:-$repo}/.tmp/id/state.json"
 if [ -f "$state" ]; then
     case "$(jq -r '.mode // ""' "$state" 2>/dev/null || true)" in
         ORIENT|RESEARCH|PLAN|REVIEW) exit 0 ;;
@@ -69,7 +82,7 @@ changed="$(git status --porcelain --untracked-files=all 2>/dev/null \
     | cut -c4- \
     | sed 's/.* -> //' \
     | grep -Ev '^\.(tmp|maestro|cursor)(/|$)' \
-    | grep -E '\.(ts|tsx|mts|cts|js|jsx)$' \
+    | grep -E '\.(ts|tsx|mts|cts|js|jsx|nix|sh|bash|rs|vlt)$' \
     || true)"
 [ -n "$changed" ] || exit 0
 
@@ -117,6 +130,8 @@ gate_enabled() { case ",$gates," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 # (Rust/Python), where `bun run oxlint` fails as "Script not found" on every
 # turn regardless of the diff. Skip the tier rather than report a false failure.
 has_script() {
+command -v bun >/dev/null 2>&1 || return 1
+printf '%s\n' "$changed" | grep -qE '\.(ts|tsx|mts|cts|js|jsx)$' || return 1
 [ -f package.json ] || return 1
 jq -e --arg s "$1" '.scripts[$s] // empty' package.json >/dev/null 2>&1
 }
@@ -124,6 +139,72 @@ jq -e --arg s "$1" '.scripts[$s] // empty' package.json >/dev/null 2>&1
 failed_gate=""
 failed_cmd=""
 report=""
+
+# Changed files that still exist, by extension regex.
+changed_like() {
+    printf '%s\n' "$changed" | grep -E "$1" | while IFS= read -r f; do
+        if [ -f "$f" ]; then printf '%s\n' "$f"; fi
+    done
+}
+
+main_checkout="$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+gate_timeout="${CLAUDE_STOP_GATE_TIMEOUT:-120}"
+
+# run_tool <gate> <dir> <cmd...>: run it in <dir>, record a real failure. A missing
+# tool or a timeout is not one.
+run_tool() {
+    local gate="$1" dir="$2" rc=0
+    shift 2
+    local wrap=()
+    if [ -x "$main_checkout/bin/with-devenv" ]; then
+        wrap=("$main_checkout/bin/with-devenv")
+    elif ! command -v "$1" >/dev/null 2>&1; then
+        return 0
+    fi
+    # Entering the directory happens inside the wrapper, which starts in the main checkout.
+    # shellcheck disable=SC2016
+    report="$(cd "$main_checkout" && timeout "$gate_timeout" "${wrap[@]}" \
+        bash -c 'cd "$1" && shift && command -v "$1" >/dev/null 2>&1 || exit 124; exec "$@"' _ "$dir" "$@" 2>&1)" || rc=$?
+    case "$rc" in
+        0|124|137) return 0 ;;
+    esac
+    failed_gate="$gate"
+    failed_cmd="$*"
+}
+
+if gate_enabled lint; then
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -z "$failed_gate" ] || continue
+        if ! report="$(bash -n "$f" 2>&1)"; then failed_gate="lint"; failed_cmd="bash -n $f"; fi
+    done <<< "$(changed_like '\.(sh|bash)$')"
+    if command -v nix-instantiate >/dev/null 2>&1; then
+        while IFS= read -r f; do
+            [ -n "$f" ] && [ -z "$failed_gate" ] || continue
+            if ! report="$(nix-instantiate --parse "$f" 2>&1 >/dev/null)"; then
+                failed_gate="lint"; failed_cmd="nix-instantiate --parse $f"
+            fi
+        done <<< "$(changed_like '\.nix$')"
+    fi
+fi
+
+if gate_enabled types; then
+    # The suites beside changed Nix files: x.nix -> x.assay.nix, and a changed suite itself.
+    suites="$(changed_like '\.nix$' | sed -E 's/(\.assay)?\.nix$/.assay.nix/' | sort -u \
+        | while IFS= read -r f; do if [ -f "$f" ]; then printf '%s\n' "$f"; fi; done)"
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -z "$failed_gate" ] || continue
+        run_tool types "$repo" assay run "$f"
+    done <<< "$suites"
+    crates="$(changed_like '\.(rs|vlt)$' | while IFS= read -r f; do
+        d="$(dirname "$f")"
+        while [ "$d" != . ] && [ "$d" != / ] && [ ! -f "$d/Cargo.toml" ]; do d="$(dirname "$d")"; done
+        if [ -f "$d/Cargo.toml" ]; then printf '%s\n' "$d"; fi
+    done | sort -u)"
+    while IFS= read -r d; do
+        [ -n "$d" ] && [ -z "$failed_gate" ] || continue
+        run_tool types "$repo/$d" cargo check --quiet --all-targets
+    done <<< "$crates"
+fi
 
 if [ -z "$failed_gate" ] && gate_enabled lint && has_script oxlint; then
 if ! report="$(bun run oxlint 2>&1)"; then
