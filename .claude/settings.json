@@ -366,7 +366,6 @@
     "id-effect-streams": "name-only",
     "id-effect-testing": "name-only",
     "id-execute": "name-only",
-    "id-lanes": "name-only",
     "id-orient": "name-only",
     "id-plan": "name-only",
     "id-research": "name-only",
@@ -451,7 +450,9 @@
   "autoCompactWindow": 400000,
   "claudeMdExcludes": [
     "**/.tmp/*-src/AGENTS.md",
-    "**/.tmp/*-src/CLAUDE.md"
+    "**/.tmp/*-src/CLAUDE.md",
+    "**/.tmp/**/.claude/CLAUDE.md",
+    "**/.tmp/**/.claude/rules/**"
   ],
   "disabledMcpjsonServers": [
     "mcp-debugger"
