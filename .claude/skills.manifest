@@ -121,6 +121,7 @@ ticket-lifecycle
 
 # --- rust -------------------------------------------------------------------
 fleet-rust-tooling
+id-v-ecosystem
 
 # --- trading and research ---------------------------------------------------
 # The four below arrived 2026-10-11 from .cursor/.claude/skills/, which was a
