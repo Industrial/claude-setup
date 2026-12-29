@@ -67,6 +67,14 @@ while IFS= read -r target || [ -n "$target" ]; do
         "$repo"|"$repo"/*) continue ;;
     esac
 
+    # The code tree: every repository checkout lives under /data/Code (the
+    # id_v* tools are built there, not under /home). Each one is reviewable in
+    # its own diff, so it counts as in-tree. CLAUDE_CODE_ROOT overrides it.
+    code_root="$(realpath -m "${CLAUDE_CODE_ROOT:-/data/Code}")"
+    case "$abs" in
+        "$code_root"/?*) continue ;;
+    esac
+
     deny "Refusing to write outside the repository: $abs (repo root: $repo).
 
 Scratch files, probes, and intermediate output belong in $repo/.tmp/ — it is gitignored and lives with the checkout. Ignore the session scratchpad path under /tmp/claude-*; this repo does not use it.
