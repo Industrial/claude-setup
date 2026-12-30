@@ -67,6 +67,7 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
+| vweb | `vweb mcp` | Industrial/id_vweb, installed by `features/ai/vweb` (#1067) | Tag-pinned flake input, moved by equilibrium |
 | vdocs | `vdocs mcp` | Industrial/id_vdocs, installed by `features/ai/vdocs` (#1066) | Tag-pinned flake input, moved by equilibrium |
 | vdap | `vdap mcp` | Industrial/id_vdap, installed by `features/ai/vdap` (#1070) | Tag-pinned flake input, moved by equilibrium |
 | vmem | `vmem mcp` | Industrial/id_vmem, installed by `features/ai/vmem` (#1068) | Tag-pinned flake input, moved by equilibrium |
@@ -117,6 +118,10 @@ Retired, each with one way back (revert the claude-setup commit, enable the dotf
   and Write (a `ctx_patch` result echoed the diff and was 17 times as long). It was lossy (20 of 729
   grep hits, `git log` without authors) and refused commands outside its allowlist. It is also in
   `disabledMcpjsonServers`, because every start of its server writes its hooks into `settings.json`.
+- **WebFetch and WebSearch** (nixos-dotfiles#1072): denied, vweb `fetch` and `search` took over. The
+  credential hook judges a `fetch` URL as it judged WebFetch's (`file:` URLs into the list are
+  refused). Claude Code's built-in `web-fetch` subagent is not ours and is WebFetch-only, so it cannot
+  fetch while WebFetch is denied; call vweb `fetch` directly.
 
 
 Removed on 2026-12-01: `playwright` (`bunx @playwright/mcp@latest`) and `questdb`. Neither was
