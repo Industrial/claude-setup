@@ -62,7 +62,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "vcheck hook post-tool-use",
+            "command": "command -v vcheck >/dev/null 2>&1 || exit 0; vcheck hook post-tool-use",
             "timeout": 15
           }
         ]

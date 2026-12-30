@@ -656,7 +656,7 @@ echo "agent toolbelt — wired additively (nixos-dotfiles#1072)"
 tb_settings="$repo/.claude/settings.json"
 tb_mcp="$repo/.claude/mcp.json"
 # vcheck's PostToolUse hook reports new diagnostics after every kind of edit (#1064).
-tb_matcher="$(jq -r '.hooks.PostToolUse[] | select(any(.hooks[]; .command == "vcheck hook post-tool-use")) | .matcher' "$tb_settings")"
+tb_matcher="$(jq -r '.hooks.PostToolUse[] | select(any(.hooks[]; .command | test("vcheck hook post-tool-use"))) | .matcher' "$tb_settings")"
 for t in Edit Write MultiEdit mcp__vedit__edit; do
     if [ -n "$tb_matcher" ] && printf '%s' "$t" | grep -Eqx "$tb_matcher"; then
         ok "settings.json runs vcheck after $t"
