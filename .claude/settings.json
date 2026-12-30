@@ -82,9 +82,9 @@
   },
   "permissions": {
     "//allow": [
-      "Read-class tools are allowed the way native Read is: vctx serves reads, searches, listings and",
-      "its code index (its index tool writes only its own store under ~/.cache/vctx). Edit, Write and",
-      "Bash are absent, so they follow the session's permission mode.",
+      "Read-class tools are allowed the way native Read was: vctx serves searches, listings and its code",
+      "index (its index tool writes only its own store under ~/.cache/vctx), vedit serves reads. vedit edit,",
+      "write and symbol are pre-approved in every mode (native Edit and Write prompted outside acceptEdits); the write guards judge their paths.",
       "The Bash(vctx ...) rules are the rewritten form of plain cat, grep, ls and find, which need no approval either.",
       "The vrun hook turns CMD into `set -o pipefail; CMD 2>&1 | vrun filter KIND`; its two rules cover what it adds, CMD itself is still judged."
     ],
@@ -98,6 +98,10 @@
       "mcp__vctx__uses",
       "mcp__vctx__deps",
       "mcp__vctx__impact",
+      "mcp__vedit__read",
+      "mcp__vedit__edit",
+      "mcp__vedit__write",
+      "mcp__vedit__symbol",
       "Bash(vctx read *)",
       "Bash(vctx search *)",
       "Bash(vctx tree *)",
@@ -122,6 +126,11 @@
       "Skill(mcp-debug)"
     ],
     "deny": [
+      "Read",
+      "Edit",
+      "Write",
+      "MultiEdit",
+      "NotebookRead",
       "Grep",
       "Glob",
       "mcp__lean-ctx",
@@ -201,7 +210,10 @@
       "to those and to Bash.",
       "Retired servers: roam-code (nixos-dotfiles#661) and lean-ctx (nixos-dotfiles#662). lean-ctx is",
       "also in disabledMcpjsonServers, because every start of its server writes its hooks back into this",
-      "file. The way back for each is reverting the claude-setup commit that retired it."
+      "file. The way back for each is reverting the claude-setup commit that retired it.",
+      "Read, Edit, Write, MultiEdit and NotebookRead are taken over by vedit (nixos-dotfiles#1072). The Read(...)",
+      "rules stay: they still bind the file commands Claude Code recognises in Bash, and are the rules again",
+      "on the way back (revert the claude-setup commit that denied Read)."
     ]
   },
   "skillOverrides": {

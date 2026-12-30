@@ -17,11 +17,14 @@ There is no language server, on purpose: rust-analyzer helped OOM this machine.
 
 ## Files
 
-- **Look**: `mcp__vctx__read` (`signatures` for an outline, `lines:N-M` for a part), `search`, `tree`, `glob`.
-  A plain `cat`, `sed -n`, `grep`, `rg`, `ls` or `find` in Bash becomes the same thing through a hook; pipes and
-  compound commands do not, so prefer vctx for those.
-- **Change**: native Edit and Write. Edit needs a native Read of that file first, so use native Read for
-  files you are about to edit and for images and PDFs.
+Native Read, Edit and Write are off: files are vedit's.
+
+- **Read**: `mcp__vedit__read` (`lines`, `around`; images, PDFs and notebooks too). For an outline,
+  `mcp__vctx__read` with `signatures`.
+- **Find**: vctx `search`, `tree`, `glob`. A plain `cat`, `grep`, `ls` or `find` in Bash becomes vctx
+  through a hook; pipes and compound commands do not, so prefer vctx for those.
+- **Change**: `mcp__vedit__edit` (ops name the line numbers `read` showed and the text there),
+  `mcp__vedit__symbol` (a definition by name), `mcp__vedit__write` (new or whole files).
 - **Refused** by the credential guard is final. Do not try another route; if the task needs a credential, ask.
 
 ## Shell

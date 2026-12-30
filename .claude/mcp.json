@@ -40,6 +40,12 @@
       "args": [
         "mcp"
       ]
+    },
+    "vedit": {
+      "command": "vedit",
+      "args": [
+        "mcp"
+      ]
     }
   }
 }

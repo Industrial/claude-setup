@@ -105,8 +105,8 @@ only under `.tmp/` in the current checkout, so the write-path guard never fires.
 | Need | Use | Never |
 |---|---|---|
 | Read code | vctx `symbols` / `uses` / `read` / `search` | a repo-wide grep |
-| **Look at a screenshot** | **native `Read` on the `.png`/`.jpg`/`.pdf` path** | vctx `read`: text only |
-| Write or edit a file | native `Edit` / `Write` | |
+| **Look at a screenshot** | **vedit `read` on the `.png`/`.jpg`/`.pdf` path** | vctx `read`: text only |
+| Write or edit a file | vedit `edit` / `symbol` / `write` | native `Edit` / `Write` (off) |
 | Download an attachment | `ingest-ticket.sh` | an inline `curl` |
 | Scratch files | `.tmp/` in the working tree | `/tmp/claude-*` (guard-denied) |
 
@@ -212,7 +212,7 @@ Writes `.tmp/tickets/<n>/`: `ticket.json`, `ticket.md` (body + every comment in 
 
 1. Read `ticket.md` — the whole conversation, not just the body. Tickets are often
    refined in the comments; the last comment usually carries the real requirement.
-2. Native-`Read` the attachments that carry signal — the ones the newest comments point at,
+2. vedit-`read` the attachments that carry signal — the ones the newest comments point at,
    and any the text refers to. Cap it around ten. An annotated screenshot's circle *is* the
    bug report.
 3. Follow cross-references: any `#123` in body or comments, plus linked PRs
@@ -454,7 +454,7 @@ Everything short of those: decide, state the assumption, keep going.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `gh: command not found` | outside the repo's dev environment | run through its wrapper from the main checkout, or `nix shell nixpkgs#gh --command …` |
-| Screenshot "unreadable" | you used vctx `read` on a `.png` | native `Read` |
+| Screenshot "unreadable" | you used vctx `read` on a `.png` | vedit `read` |
 | Write denied `[ID:<MODE>] blocks this write` | editing outside EXECUTE/SHIP | advance the mode; never shell around the ban |
 | PR opened against the wrong base | assumed GitHub's default branch | `--base "$BASE_BRANCH"`, always |
 | Entering the dev shell modified a file you never touched | a shell-entry hook ran a formatter over the tree | `git checkout -- <file>` before committing — unless the format check fails on the base too; then carry the fix as its own `style:` commit and say why |

@@ -33,6 +33,12 @@ if [ "${CLAUDE_ALLOW_ID_WRITES:-0}" = "1" ]; then
     exit 0
 fi
 
+# vedit's `symbol` writes only with op replace_body or insert_after; `show` (the
+# default) is a read, which no mode bans.
+if printf '%s' "$input" | jq -e '.tool_name == "mcp__vedit__symbol" and ((.tool_input.op // "show") == "show")' >/dev/null 2>&1; then
+    exit 0
+fi
+
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 repo="$(realpath -m "$repo")"

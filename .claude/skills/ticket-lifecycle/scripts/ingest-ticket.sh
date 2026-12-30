@@ -89,4 +89,4 @@ printf '  ticket.md      %s lines\n' "$(wc -l < "$out/ticket.md")"
 printf '  comments       %s\n' "$(jq -r '(.comments // []) | length' "$out/ticket.json")"
 printf '  attachments    %s\n\n' "$n"
 column -t -s$'\t' "$out/attachments.tsv" 2>/dev/null || cat "$out/attachments.tsv"
-printf '\nviewable=yes files must be opened with the NATIVE Read tool (vctx read is text only).\n'
+printf '\nviewable=yes files must be opened with vedit read (vctx read is text only).\n'
