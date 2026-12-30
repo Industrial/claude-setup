@@ -125,6 +125,7 @@
       "mcp__vmem__lint",
       "mcp__vdap__stack",
       "mcp__vdap__vars",
+      "mcp__vscript__run",
       "Skill(mcp-debug)"
     ],
     "deny": [

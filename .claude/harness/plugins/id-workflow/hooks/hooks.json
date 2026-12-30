@@ -45,7 +45,7 @@
 				]
 			},
 			{
-				"matcher": "Bash",
+				"matcher": "Bash|mcp__vscript__run",
 				"hooks": [
 					{
 						"type": "command",

@@ -34,7 +34,7 @@ question; PDFs, crates.io and GitHub issues too). The built-in `web-fetch` agent
 
 ## Shell
 
-Native Bash. A hook pipes build, test and git output through `vrun filter`, which removes progress noise and keeps
+Native Bash; `mcp__vscript__run` folds several reads, searches and commands into one script. A hook pipes build, test and git output through `vrun filter`, which removes progress noise and keeps
 every error. When it left something out it prints the path of the raw output: read that instead of running again, and
 do not add your own `| tail`, which skips the filter and loses the errors.
 

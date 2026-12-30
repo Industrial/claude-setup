@@ -9,9 +9,15 @@ set -euo pipefail
 
 input="$(cat)"
 tool_name="$(printf '%s' "$input" | jq -r '.tool_name // .toolName // empty')"
-command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')"
 
-[ "$tool_name" = "Bash" ] || exit 0
+# vscript's `run` reaches a shell (`run "CMD"`, through vrun). Its script text gets the
+# safety rule of section 1, read as text the way a Bash command is; the routing rules
+# (2, 3) are about Bash's cost and environment and do not apply to it.
+case "$tool_name" in
+    Bash)              command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')" ;;
+    mcp__vscript__run) command="$(printf '%s' "$input" | jq -r '.tool_input.script // empty')" ;;
+    *)                 exit 0 ;;
+esac
 [ -n "$command" ] || exit 0
 
 deny() {
@@ -38,6 +44,8 @@ while IFS= read -r segment || [ -n "$segment" ]; do
         deny "Forbidden: never delete remote git branches (git push --delete or git push :branch). Ask the user to delete branches manually. See SOUL.md and .hermes/hooks/block-git-branch-delete.sh."
     fi
 done <<< "$segments"
+
+[ "$tool_name" = "Bash" ] || exit 0
 
 # ---- 2. expensive-by-construction reads: still denied ------------------------
 #
