@@ -38,4 +38,5 @@ Native Bash. A hook pipes build, test and git output through `vrun filter`, whic
 every error. When it left something out it prints the path of the raw output: read that instead of running again, and
 do not add your own `| tail`, which skips the filter and loses the errors.
 
-Library and framework APIs: context7's `query-docs`, not memory and not a web search.
+Library and framework APIs, not memory and not a web search: Rust crates go to vdocs (`mcp__vdocs__search`, then
+`mcp__vdocs__item`; the exact versions in Cargo.lock), everything else to context7's `query-docs`.
