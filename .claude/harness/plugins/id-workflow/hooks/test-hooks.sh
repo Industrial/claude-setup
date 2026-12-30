@@ -37,6 +37,10 @@ trap restore EXIT
 
 pass=0
 fail=0
+# Built-ins denied by a take-over and toolbelt servers registered (nixos-dotfiles#1072). Each
+# take-over adds to them in its own section, so its commit reverts alone.
+tb_deny=()
+tb_reg=(vdocs vdap vmem)
 
 ok()   { pass=$((pass + 1)); printf '  \033[32mok\033[0m   %s\n' "$1"; }
 bad()  { fail=$((fail + 1)); printf '  \033[31mFAIL\033[0m %s\n     %s\n' "$1" "${2:-}"; }
@@ -671,17 +675,26 @@ for t in Read Bash; do
         ok "vcheck does not run after $t"
     fi
 done
-# Additive: no built-in the toolbelt will replace is denied before its take-over gate.
-for t in Read Edit Write MultiEdit Bash WebFetch WebSearch; do
-    expect 0 "$(jq --arg t "$t" '[.permissions.deny[] | select(. == $t)] | length' "$tb_settings")" "the built-in $t is not denied"
+# A built-in is denied only by its take-over: tb_deny and tb_reg (top of file) are filled where
+# each take-over is tested; every other built-in stays on, every other server waits.
+for t in Read Edit Write MultiEdit NotebookRead Bash WebFetch WebSearch; do
+    if printf '%s\n' "${tb_deny[@]}" | grep -qx "$t"; then
+        expect 1 "$(jq --arg t "$t" '[.permissions.deny[] | select(. == $t)] | length' "$tb_settings")" "the built-in $t is denied (taken over)"
+    else
+        expect 0 "$(jq --arg t "$t" '[.permissions.deny[] | select(. == $t)] | length' "$tb_settings")" "the built-in $t is not denied"
+    fi
 done
-# Registered: the read-only MCP servers. Not yet: vedit, vscript, vweb and vrun's MCP
-# server, whose take-over waits on replay measurements.
-for s in vdocs vdap vmem; do
-    expect "$s mcp" "$(jq -r --arg s "$s" '.mcpServers[$s] | "\(.command) \(.args | join(" "))"' "$tb_mcp")" "mcp.json registers $s"
+for s in vdocs vdap vmem vedit vscript vweb vrun; do
+    if printf '%s\n' "${tb_reg[@]}" | grep -qx "$s"; then
+        expect "$s mcp" "$(jq -r --arg s "$s" '.mcpServers[$s] | "\(.command) \(.args | join(" "))"' "$tb_mcp")" "mcp.json registers $s"
+    else
+        expect false "$(jq -r --arg s "$s" '.mcpServers | has($s) | tostring' "$tb_mcp")" "mcp.json does not register $s yet"
+    fi
 done
-for s in vedit vscript vweb vrun; do
-    expect false "$(jq -r --arg s "$s" '.mcpServers | has($s) | tostring' "$tb_mcp")" "mcp.json does not register $s yet"
+# A taken-over built-in is named by no id-* agent's tools: list.
+for t in "${tb_deny[@]}"; do
+    hits="$(grep -lE "^tools:.*[ ,]$t(,|$)" "$repo"/.claude/harness/plugins/id-workflow/agents/*.md 2>/dev/null || true)"
+    [ -z "$hits" ] && ok "no id-* agent lists the denied $t" || bad "no id-* agent lists the denied $t" "$(printf '%s' "$hits" | tr '\n' ' ')"
 done
 # Every allowed mcp__<server>__ tool of the toolbelt names a registered server.
 tb_unknown="$(jq -r --slurpfile m "$tb_mcp" '.permissions.allow[] | select(test("^mcp__v(docs|dap|mem|edit|script|web|run)__")) | select((split("__")[1]) as $s | $m[0].mcpServers | has($s) | not)' "$tb_settings")"
