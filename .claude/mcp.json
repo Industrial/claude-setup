@@ -58,6 +58,12 @@
       "args": [
         "mcp"
       ]
+    },
+    "vrun": {
+      "command": "vrun",
+      "args": [
+        "mcp"
+      ]
     }
   }
 }

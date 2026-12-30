@@ -316,7 +316,7 @@ link, first line) · **Diagnosis** in their vocabulary · **Change** — what no
 bash $S/watch-pr.sh <pr> --interval 30 --timeout-min 45
 ```
 
-Run it with Bash and `run_in_background: true`; you are told when it exits. Only exit `0` continues.
+Run it with vrun `run` and `background: true`, then `wait` on the job (`timeout_s` up to 600, again while it runs). Only exit `0` continues.
 
 | Exit | Meaning | What you do |
 |---|---|---|

@@ -73,12 +73,13 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | vdap | `vdap mcp` | Industrial/id_vdap, installed by `features/ai/vdap` (#1070) | Tag-pinned flake input, moved by equilibrium |
 | vmem | `vmem mcp` | Industrial/id_vmem, installed by `features/ai/vmem` (#1068) | Tag-pinned flake input, moved by equilibrium |
 | vedit | `vedit mcp` | Industrial/id_vedit, installed by `features/ai/vedit` (#1060) | Tag-pinned flake input, moved by equilibrium |
+| vrun | `vrun mcp` | Industrial/id_vrun, installed by `features/ai/vrun` (#1062) | Tag-pinned flake input, moved by equilibrium |
 
 The agent toolbelt (nixos-dotfiles#1072) went in additively: its servers sat beside the built-ins, with
 only their read-only tools allowed (vdocs `search`, `item`, `index`; vmem `recall`, `lint`; vdap
 `stack`, `vars`). A tool takes over a built-in once a same-tasks replay shows it no worse; then the
 built-in is denied, the tool is allowed, and one claude-setup commit does both, so reverting it is the
-way back. vrun's MCP server is not registered yet (id_vrun#10); Bash stays on.
+way back.
 
 Take-overs, one commit each:
 
@@ -89,6 +90,17 @@ Take-overs, one commit each:
   passes them), and vcheck runs after them. vctx's PostToolUse re-read stub keys on native Read and is
   dormant while Read is denied; vedit keeps its own views per session instead. It stays wired for the
   way back.
+- **vrun** (2026-12-30) denies Bash and allows `mcp__vrun__run`, `jobs`, `wait`, `output` and `kill`.
+  The `Bash` deny also removes Monitor (Claude Code drops it when a rule denies Bash); a watch is a
+  background `run` and `wait`/`output` on the job, polled, with no push of each line. vrun applies the
+  `Bash(...)` rules of every settings file to each command itself (a whole-tool `Bash` deny is read as
+  this switch, not as "deny every command"); an ask goes to the user as an MCP elicitation form, and is
+  refused where nobody can answer (`claude -p`). Every Bash hook runs on `mcp__vrun__run` with the same
+  semantics: the vctx credential guard (matcher `mcp__.*`, and vrun runs it again on the command as a
+  Bash call), `guard-bash.sh` (branch-deletion ban, unbounded reads, devenv rule), and `vrun hook
+  pre-tool-use`, which for `mcp__vrun__run` leaves the session's permission mode for the server
+  (shift+tab is seen per call). The id-* agents get the vrun tools instead of Bash. Bash's hooks and
+  `Bash(...)` rules stay for the way back: revert this commit.
 
 ### Routing: vctx and vrun (Industrial/nixos-dotfiles#355, #661, #662)
 
@@ -101,7 +113,7 @@ call; a refusal would cost a round trip that re-reads the whole context.
 | `vctx hook pre-tool-use --rewrite` | The credential guard (see "Credentials"); then a plain read, search or listing in Bash becomes the vctx command |
 | `vctx hook post-tool-use` | A native Read of an unchanged file already in context answers in one line, never twice in a row (dormant while Read is denied, see "MCP servers") |
 | `vctx hook pre-compact` | Forgets what was read, so the first Read after a compaction is whole |
-| `vrun hook pre-tool-use` | The output of build, test and git commands is piped through `vrun filter`, which removes progress noise, keeps every error, and saves the full output when it left something out |
+| `vrun hook pre-tool-use` | The output of build, test and git commands is piped through `vrun filter`, which removes progress noise, keeps every error, and saves the full output when it left something out (Bash, for the way back); on `mcp__vrun__run` it changes nothing and leaves the session's permission mode for the server |
 | `vcheck hook post-tool-use` | After Edit, Write, MultiEdit or a vedit tool, the new diagnostics on the changed lines come back as context; nothing new, no output (#1064) |
 
 Both rewrites pass through anything they cannot translate exactly. For vctx that is most reads: of 29,556
@@ -161,7 +173,7 @@ playbooks from `skills/id-*/SKILL.md`.
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
-| `guard-bash.sh` | PreToolUse (Bash, vscript `run`) | Blocks git branch deletion (never bypassable, in vscript scripts too) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position | routing only |
+| `guard-bash.sh` | PreToolUse (Bash, vrun `run`, vscript `run`) | Blocks git branch deletion (never bypassable, in vscript scripts too) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position; vrun's `run` gets all of it, vscript's only the ban | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |
 | `id-mode-from-prompt.sh` | UserPromptSubmit | Sets ID mode when you type `/id…`, parses `lane:` and `tsk-` | — |

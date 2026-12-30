@@ -36,7 +36,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|mcp__vrun__run",
         "hooks": [
           {
             "type": "command",
@@ -86,7 +86,8 @@
       "index (its index tool writes only its own store under ~/.cache/vctx), vedit serves reads. vedit edit,",
       "write and symbol are pre-approved in every mode (native Edit and Write prompted outside acceptEdits); the write guards judge their paths.",
       "The Bash(vctx ...) rules are the rewritten form of plain cat, grep, ls and find, which need no approval either.",
-      "The vrun hook turns CMD into `set -o pipefail; CMD 2>&1 | vrun filter KIND`; its two rules cover what it adds, CMD itself is still judged."
+      "The vrun hook turns CMD into `set -o pipefail; CMD 2>&1 | vrun filter KIND`; its two rules cover what it adds, CMD itself is still judged.",
+      "vrun takes over Bash (nixos-dotfiles#1072): its tools are allowed here and it applies the Bash(...) rules of every settings file to each command itself (id_vrun README \"Permissions\"); an ask goes to the user through MCP elicitation."
     ],
     "allow": [
       "mcp__vctx__read",
@@ -126,9 +127,15 @@
       "mcp__vdap__stack",
       "mcp__vdap__vars",
       "mcp__vscript__run",
-      "Skill(mcp-debug)"
+      "Skill(mcp-debug)",
+      "mcp__vrun__run",
+      "mcp__vrun__jobs",
+      "mcp__vrun__wait",
+      "mcp__vrun__output",
+      "mcp__vrun__kill"
     ],
     "deny": [
+      "Bash",
       "Read",
       "Edit",
       "Write",
@@ -219,7 +226,8 @@
       "file. The way back for each is reverting the claude-setup commit that retired it.",
       "Read, Edit, Write, MultiEdit and NotebookRead are taken over by vedit (nixos-dotfiles#1072). The Read(...)",
       "rules stay: they still bind the file commands Claude Code recognises in Bash, and are the rules again",
-      "on the way back (revert the claude-setup commit that denied Read)."
+      "on the way back (revert the claude-setup commit that denied Read).",
+      "Bash is taken over by vrun (nixos-dotfiles#1072); the rule also removes Monitor. vrun reads a whole-tool Bash deny as the switch, not as denying every command. The Bash(...) allow rules stay: vrun applies them, and they are the rules again on the way back (revert the claude-setup commit that denied Bash)."
     ]
   },
   "skillOverrides": {
