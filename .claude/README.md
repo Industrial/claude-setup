@@ -23,7 +23,7 @@ harness/
     agents/id-*.md                 the five tool-scoped subagents
     statusline.sh
 settings.json                      permissions, statusline, plugin declaration, skillOverrides
-mcp.json                           the six MCP servers, all Nix-installed binaries (see "MCP servers")
+mcp.json                           the MCP servers, all Nix-installed binaries (see "MCP servers")
 commands/                          only what has no skill of the same name (/mcp-debug)
 skills/                            every skill, one tree, 48 of them
 skills.manifest                    which of them carry a description in the roster
@@ -42,7 +42,7 @@ renames.tsv            source directories whose basename is a bad skill name
 `check-payload` is referenced here and by `skills.manifest` but does not exist in this payload;
 nothing currently enforces the roster budget automatically.
 
-`settings.json` carries none of the plugin's hooks (only vctx's and vrun's, see "Routing"); `extraKnownMarketplaces` and `enabledPlugins` declare
+`settings.json` carries none of the plugin's hooks (only vctx's, vrun's and vcheck's, see "Routing"); `extraKnownMarketplaces` and `enabledPlugins` declare
 the plugin instead. Claude Code does **not** auto-install a declared plugin
 ([#23737](https://github.com/anthropics/claude-code/issues/23737), closed as a duplicate of a
 not-planned bug), so the plugin has to be installed once by hand. Until it is, there are no
@@ -67,6 +67,14 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
+| vdocs | `vdocs mcp` | Industrial/id_vdocs, installed by `features/ai/vdocs` (#1066) | Tag-pinned flake input, moved by equilibrium |
+| vdap | `vdap mcp` | Industrial/id_vdap, installed by `features/ai/vdap` (#1070) | Tag-pinned flake input, moved by equilibrium |
+| vmem | `vmem mcp` | Industrial/id_vmem, installed by `features/ai/vmem` (#1068) | Tag-pinned flake input, moved by equilibrium |
+
+The agent toolbelt (nixos-dotfiles#1072) is wired additively: its servers sit beside the built-ins, and
+only their read-only tools are allowed (vdocs `search`, `item`, `index`; vmem `recall`, `lint`; vdap
+`stack`, `vars`). vedit, vscript, vrun's MCP server and vweb are not registered until replay
+measurements show each is no worse than the built-in it replaces.
 
 ### Routing: vctx and vrun (Industrial/nixos-dotfiles#355, #661, #662)
 
@@ -80,6 +88,7 @@ call; a refusal would cost a round trip that re-reads the whole context.
 | `vctx hook post-tool-use` | A native Read of an unchanged file already in context answers in one line, never twice in a row |
 | `vctx hook pre-compact` | Forgets what was read, so the first Read after a compaction is whole |
 | `vrun hook pre-tool-use` | The output of build, test and git commands is piped through `vrun filter`, which removes progress noise, keeps every error, and saves the full output when it left something out |
+| `vcheck hook post-tool-use` | After Edit, Write, MultiEdit or a vedit tool, the new diagnostics on the changed lines come back as context; nothing new, no output (#1064) |
 
 Both rewrites pass through anything they cannot translate exactly. For vctx that is most reads: of 29,556
 Bash calls in the transcripts 10,624 start with a reader and 1,137 are plain; the rest are pipes and

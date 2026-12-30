@@ -56,6 +56,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|mcp__vedit__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v vcheck >/dev/null 2>&1 || exit 0; vcheck hook post-tool-use",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "PreCompact": [
@@ -102,6 +112,13 @@
       "mcp__searxng__web_url_read",
       "mcp__context7__resolve-library-id",
       "mcp__context7__query-docs",
+      "mcp__vdocs__search",
+      "mcp__vdocs__item",
+      "mcp__vdocs__index",
+      "mcp__vmem__recall",
+      "mcp__vmem__lint",
+      "mcp__vdap__stack",
+      "mcp__vdap__vars",
       "Skill(mcp-debug)"
     ],
     "deny": [
