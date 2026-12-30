@@ -30,6 +30,12 @@ if [ "${CLAUDE_ALLOW_OUTSIDE_WRITES:-0}" = "1" ]; then
     exit 0
 fi
 
+# vedit's `symbol` writes only with op replace_body or insert_after; `show` (the
+# default) is a read, judged by the credential guard, not by this one.
+if printf '%s' "$input" | jq -e '.tool_name == "mcp__vedit__symbol" and ((.tool_input.op // "show") == "show")' >/dev/null 2>&1; then
+    exit 0
+fi
+
 deny() {
     jq -nc --arg reason "$1" \
         '{hookSpecificOutput:{hookEventName:"PreToolUse",permissionDecision:"deny",permissionDecisionReason:$reason}}'

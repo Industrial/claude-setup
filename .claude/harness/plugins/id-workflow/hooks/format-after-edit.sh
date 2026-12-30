@@ -18,6 +18,11 @@ root="$(printf '%s' "$input" | jq -r '.cwd // empty')"
 [ -n "$root" ] || root="${CLAUDE_PROJECT_DIR:-}"
 [ -d "$root" ] || exit 0
 
+# vedit's `symbol` with op show (the default) changed nothing: nothing to format.
+if printf '%s' "$input" | jq -e '.tool_name == "mcp__vedit__symbol" and ((.tool_input.op // "show") == "show")' >/dev/null 2>&1; then
+    exit 0
+fi
+
 # Same argument shapes as the write guards: batch tools use path/ops[].path,
 # native tools use file_path/notebook_path.
 mapfile -t targets < <(printf '%s' "$input" | jq -r '

@@ -30,7 +30,7 @@
 		],
 		"PreToolUse": [
 			{
-				"matcher": "Write|Edit|NotebookEdit",
+				"matcher": "Write|Edit|MultiEdit|NotebookEdit|mcp__vedit__(edit|write|symbol)",
 				"hooks": [
 					{
 						"type": "command",
@@ -57,7 +57,7 @@
 		],
 		"PostToolUse": [
 			{
-				"matcher": "Edit|Write|NotebookEdit",
+				"matcher": "Edit|Write|MultiEdit|NotebookEdit|mcp__vedit__(edit|write|symbol)",
 				"hooks": [
 					{
 						"type": "command",

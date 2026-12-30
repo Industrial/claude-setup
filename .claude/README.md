@@ -70,11 +70,23 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | vdocs | `vdocs mcp` | Industrial/id_vdocs, installed by `features/ai/vdocs` (#1066) | Tag-pinned flake input, moved by equilibrium |
 | vdap | `vdap mcp` | Industrial/id_vdap, installed by `features/ai/vdap` (#1070) | Tag-pinned flake input, moved by equilibrium |
 | vmem | `vmem mcp` | Industrial/id_vmem, installed by `features/ai/vmem` (#1068) | Tag-pinned flake input, moved by equilibrium |
+| vedit | `vedit mcp` | Industrial/id_vedit, installed by `features/ai/vedit` (#1060) | Tag-pinned flake input, moved by equilibrium |
 
-The agent toolbelt (nixos-dotfiles#1072) is wired additively: its servers sit beside the built-ins, and
-only their read-only tools are allowed (vdocs `search`, `item`, `index`; vmem `recall`, `lint`; vdap
-`stack`, `vars`). vedit, vscript, vrun's MCP server and vweb are not registered until replay
-measurements show each is no worse than the built-in it replaces.
+The agent toolbelt (nixos-dotfiles#1072) went in additively: its servers sat beside the built-ins, with
+only their read-only tools allowed (vdocs `search`, `item`, `index`; vmem `recall`, `lint`; vdap
+`stack`, `vars`). A tool takes over a built-in once a same-tasks replay shows it no worse; then the
+built-in is denied, the tool is allowed, and one claude-setup commit does both, so reverting it is the
+way back. vrun's MCP server is not registered yet (id_vrun#10); Bash stays on.
+
+Take-overs, one commit each:
+
+- **vedit** (2026-12-30) denies Read, Edit, Write, MultiEdit and NotebookRead and allows
+  `mcp__vedit__read`, `edit`, `write` and `symbol` (NotebookEdit stays). Its write tools get the same
+  rails as Edit and Write: the plugin runs `guard-write-paths.sh`, `guard-id-mode.sh` and
+  `format-after-edit.sh` on `mcp__vedit__(edit|write|symbol)` (a `symbol` with op `show` is a read and
+  passes them), and vcheck runs after them. vctx's PostToolUse re-read stub keys on native Read and is
+  dormant while Read is denied; vedit keeps its own views per session instead. It stays wired for the
+  way back.
 
 ### Routing: vctx and vrun (Industrial/nixos-dotfiles#355, #661, #662)
 
@@ -85,7 +97,7 @@ call; a refusal would cost a round trip that re-reads the whole context.
 | Hook in `settings.json` | Does |
 |---|---|
 | `vctx hook pre-tool-use --rewrite` | The credential guard (see "Credentials"); then a plain read, search or listing in Bash becomes the vctx command |
-| `vctx hook post-tool-use` | A native Read of an unchanged file already in context answers in one line, never twice in a row |
+| `vctx hook post-tool-use` | A native Read of an unchanged file already in context answers in one line, never twice in a row (dormant while Read is denied, see "MCP servers") |
 | `vctx hook pre-compact` | Forgets what was read, so the first Read after a compaction is whole |
 | `vrun hook pre-tool-use` | The output of build, test and git commands is piped through `vrun filter`, which removes progress noise, keeps every error, and saves the full output when it left something out |
 | `vcheck hook post-tool-use` | After Edit, Write, MultiEdit or a vedit tool, the new diagnostics on the changed lines come back as context; nothing new, no output (#1064) |
@@ -340,8 +352,9 @@ Three mechanisms enforce the list, because no one of them covers every route alo
 
 | Mechanism | Covers |
 |---|---|
-| `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | native Read, Grep, Glob, and the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...) |
-| `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash or Monitor command; every path argument of the vctx, lean-ctx, roam-code, git and fetch MCP tools; `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
+| `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...); native Read, Grep and Glob, which are denied outright now (vedit and vctx took over) and meet these rules again only on the way back |
+| vedit's own check (`judged` in id_vedit `src/live.vlt`, vctx's policy as a library) | every path `read`, `edit`, `write` and `symbol` open; `test-hooks.sh` checks that the hook refuses every `Read(...)` rule's location for vedit too |
+| `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash or Monitor command; every path, URL and command argument of every MCP tool (vctx, vedit, git, fetch, ...); `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
 | vctx's own tools (`read`, `search`, `tree`, `glob`) | every path they open, as spelled and as resolved; walks skip denied entries |
 
 Permission rules can't see MCP arguments: a `mcp__server__tool(...)` rule is dropped at load. Without

@@ -88,6 +88,25 @@ expect deny  "$(verdict guard-write-paths.sh "$(payload Write '{"file_path":"/da
 expect allow "$(CLAUDE_ALLOW_OUTSIDE_WRITES=1 verdict guard-write-paths.sh "$(payload Write '{"file_path":"/etc/hosts"}')")"  "escape hatch allows out-of-tree"
 
 echo
+echo "guard-write-paths.sh — vedit's write tools (nixos-dotfiles#1072)"
+# vedit names its target `path`; the same confinement as Edit and Write.
+for t in mcp__vedit__edit mcp__vedit__write; do
+    expect allow "$(verdict guard-write-paths.sh "$(payload "$t" '{"path":"src/foo.ts","ops":[],"text":"x"}')")"            "$t: in-tree path is allowed"
+    expect allow "$(verdict guard-write-paths.sh "$(payload "$t" "$(jq -nc --arg p "$repo/.tmp/probe.js" '{path:$p,text:"x"}')")")" "$t: .tmp/ is allowed"
+    expect deny  "$(verdict guard-write-paths.sh "$(payload "$t" '{"path":"/etc/hosts","ops":[],"text":"x"}')")"            "$t: out-of-tree path is denied"
+    expect deny  "$(verdict guard-write-paths.sh "$(payload "$t" '{"path":"../../../home/tom/.bashrc","text":"x"}')")"      "$t: traversal out of the tree is denied"
+    expect deny  "$(verdict guard-write-paths.sh "$(payload "$t" '{"path":"/tmp/claude-1000/x/scratchpad/p.js","text":"x"}')")" "$t: session scratchpad is denied"
+    expect allow "$(CLAUDE_ALLOW_OUTSIDE_WRITES=1 verdict guard-write-paths.sh "$(payload "$t" '{"path":"/etc/hosts","text":"x"}')")" "$t: escape hatch allows out-of-tree"
+done
+for op in replace_body insert_after; do
+    expect deny  "$(verdict guard-write-paths.sh "$(payload mcp__vedit__symbol "{\"path\":\"/etc/hosts\",\"name\":\"a\",\"op\":\"$op\",\"text\":\"x\"}")")" "mcp__vedit__symbol $op: out-of-tree is denied"
+    expect allow "$(verdict guard-write-paths.sh "$(payload mcp__vedit__symbol "{\"path\":\"src/foo.rs\",\"name\":\"a\",\"op\":\"$op\",\"text\":\"x\"}")")" "mcp__vedit__symbol $op: in-tree is allowed"
+done
+expect allow "$(verdict guard-write-paths.sh "$(payload mcp__vedit__symbol '{"path":"/etc/hosts","name":"a","op":"show"}')")" "mcp__vedit__symbol show is a read, not judged here"
+expect allow "$(verdict guard-write-paths.sh "$(payload mcp__vedit__symbol '{"path":"/etc/hosts","name":"a"}')")"             "mcp__vedit__symbol without op is show, a read"
+expect deny  "$(verdict guard-write-paths.sh "$(payload mcp__vedit__symbol '{"path":"/etc/hosts","name":"a","op":"bogus"}')")" "mcp__vedit__symbol with an unknown op is judged as a write"
+
+echo
 echo "guard-id-mode.sh — ID disengaged"
 rm -f "$state"
 expect allow "$(verdict guard-id-mode.sh "$(payload Edit '{"file_path":"src/foo.ts"}')")" "no state file means no ban"
@@ -115,6 +134,44 @@ run_mode SHIP     "src/foo.ts"                       allow
 bash "$here/id-state.sh" set PLAN --lane heavy >/dev/null
 expect allow "$(CLAUDE_ALLOW_ID_WRITES=1 verdict guard-id-mode.sh "$(payload Edit '{"file_path":"src/foo.ts"}')")" "escape hatch overrides the mode ban"
 expect allow "$(verdict guard-id-mode.sh "$(payload Edit '{"file_path":"/etc/hosts"}')")"                          "out-of-tree is left to guard-write-paths"
+
+echo
+echo "guard-id-mode.sh — vedit's write tools obey the same ban (nixos-dotfiles#1072)"
+run_vedit() {   # run_vedit <MODE> <tool> <json-input> <want> <label>
+    bash "$here/id-state.sh" set "$1" --lane normal >/dev/null
+    expect "$4" "$(verdict guard-id-mode.sh "$(payload "$2" "$3")")" "$1: $5 -> $4"
+}
+for t in mcp__vedit__edit mcp__vedit__write; do
+    run_vedit ORIENT   "$t" '{"path":"src/foo.ts","text":"x"}'           deny  "$t src/foo.ts"
+    run_vedit ORIENT   "$t" '{"path":".tmp/notes.md","text":"x"}'        allow "$t .tmp/notes.md"
+    run_vedit RESEARCH "$t" '{"path":"libs/a.ts","text":"x"}'            deny  "$t libs/a.ts"
+    run_vedit PLAN     "$t" '{"path":"src/foo.ts","text":"x"}'           deny  "$t src/foo.ts"
+    run_vedit PLAN     "$t" '{"path":".maestro/specs/x.md","text":"x"}'  allow "$t .maestro/specs/x.md"
+    run_vedit REVIEW   "$t" '{"path":"src/foo.ts","text":"x"}'           deny  "$t src/foo.ts"
+    run_vedit EXECUTE  "$t" '{"path":"src/foo.ts","text":"x"}'           allow "$t src/foo.ts"
+    run_vedit SHIP     "$t" '{"path":"src/foo.ts","text":"x"}'           allow "$t src/foo.ts"
+done
+run_vedit ORIENT  mcp__vedit__symbol '{"path":"src/foo.rs","name":"a","op":"replace_body","text":"x"}' deny  "symbol replace_body src/foo.rs"
+run_vedit PLAN    mcp__vedit__symbol '{"path":"src/foo.rs","name":"a","op":"insert_after","text":"x"}' deny  "symbol insert_after src/foo.rs"
+run_vedit ORIENT  mcp__vedit__symbol '{"path":"src/foo.rs","name":"a","op":"show"}'                    allow "symbol show src/foo.rs (a read)"
+run_vedit EXECUTE mcp__vedit__symbol '{"path":"src/foo.rs","name":"a","op":"replace_body","text":"x"}' allow "symbol replace_body src/foo.rs"
+bash "$here/id-state.sh" set PLAN --lane heavy >/dev/null
+expect allow "$(CLAUDE_ALLOW_ID_WRITES=1 verdict guard-id-mode.sh "$(payload mcp__vedit__edit '{"path":"src/foo.ts","ops":[]}')")" "vedit edit: escape hatch overrides the mode ban"
+
+# The plugin wires both guards before, and the formatter after, every write tool, and no read.
+hj="$here/hooks.json"
+pre_m="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-write-paths"))) | .matcher' "$hj")"
+id_m="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-id-mode"))) | .matcher' "$hj")"
+fmt_m="$(jq -r '.hooks.PostToolUse[] | select(any(.hooks[]; .command | test("format-after-edit"))) | .matcher' "$hj")"
+for t in Edit Write MultiEdit NotebookEdit mcp__vedit__edit mcp__vedit__write mcp__vedit__symbol; do
+    for pair in "guard-write-paths:$pre_m" "guard-id-mode:$id_m" "format-after-edit:$fmt_m"; do
+        m="${pair#*:}"
+        if [ -n "$m" ] && printf '%s' "$t" | grep -Eqx "$m"; then ok "hooks.json runs ${pair%%:*} for $t"; else bad "hooks.json runs ${pair%%:*} for $t" "matcher: ${m:-<none>}"; fi
+    done
+done
+for t in mcp__vedit__read Read Bash; do
+    if printf '%s' "$t" | grep -Eqx "$pre_m"; then bad "the write guards do not run for $t" "matcher: $pre_m"; else ok "the write guards do not run for $t"; fi
+done
 
 echo
 echo "id-state.sh — state machine"
@@ -531,6 +588,10 @@ for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
     expect deny "$(cred mcp__fetch__fetch "{\"url\":\"file://$target\"}")"                   "fetch file:// $short"
     expect deny "$(cred WebFetch "{\"url\":\"file://$target\",\"prompt\":\"x\"}")"           "WebFetch file:// $short"
     expect deny "$(cred mcp__git__git_status "{\"repo_path\":$(jq -nc --arg p "${target%/*}" '$p')}")" "git MCP repo_path in $short's dir"
+    expect deny "$(cred mcp__vedit__read "{\"path\":$tj}")"                                 "vedit read $short"
+    expect deny "$(cred mcp__vedit__edit "{\"path\":$tj,\"ops\":[]}")"                      "vedit edit $short"
+    expect deny "$(cred mcp__vedit__write "{\"path\":$tj,\"text\":\"x\"}")"                 "vedit write $short"
+    expect deny "$(cred mcp__vedit__symbol "{\"path\":$tj,\"name\":\"a\"}")"               "vedit symbol $short"
 done
 
 # Anywhere-patterns, inside a repository.
@@ -651,6 +712,58 @@ else
 bad "settings.json Read(...) deny rules match vctx export read-rules" \
 "$(diff <(printf '%s\n' "$cred_want") <(printf '%s\n' "$cred_have") | grep '^[<>]' | head -n 5 | tr '\n' ' ')"
 fi
+tb_deny+=(Read Edit Write MultiEdit NotebookRead)   # vedit takes over Read, Edit and Write
+tb_reg+=(vedit)
+for t in mcp__vedit__read mcp__vedit__edit mcp__vedit__write mcp__vedit__symbol; do
+    if [ -n "$cred_matcher" ] && printf '%s' "$t" | grep -Eqx "$cred_matcher"; then ok "settings.json runs the guard for $t"; else bad "settings.json runs the guard for $t" "matcher: ${cred_matcher:-<none>}"; fi
+done
+
+# vedit takes over Read (nixos-dotfiles#1072), and a denied Read no longer meets its Read(...)
+# rules. Parity: every one of those rules, made a concrete path, is refused for vedit by the
+# hook, and the guard-side exceptions hold for it as they do for Read.
+cred_paths="$(printf '%s\n' "$cred_have" | sed -E \
+    -e 's/^Read\((.*)\)$/\1/' \
+    -e "s#^~/#$cred_home/#" \
+    -e "s#^//\*\*/#$cred_repo/sub/#" \
+    -e 's#^//#/#' \
+    -e 's#/\*\*$#/probe#' \
+    -e 's#\*#x#g')"
+cred_missed=""
+cred_n=0
+while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    cred_n=$((cred_n + 1))
+    pj="$(jq -nc --arg p "$p" '$p')"
+    [ "$(cred mcp__vedit__read "{\"path\":$pj}")" = deny ] || cred_missed="$cred_missed read:$p"
+    [ "$(cred mcp__vedit__write "{\"path\":$pj,\"text\":\"x\"}")" = deny ] || cred_missed="$cred_missed write:$p"
+done <<< "$cred_paths"
+[ "$cred_n" -gt 40 ] && [ -z "$cred_missed" ] && ok "vedit read and write are refused on every Read(...) rule's location ($cred_n)" \
+    || bad "vedit read and write are refused on every Read(...) rule's location" "of $cred_n, missed:${cred_missed:- none (too few rules)}"
+expect deny  "$(cred mcp__vedit__read '{"path":".env"}')"                    "vedit read .env (relative)"
+expect deny  "$(cred mcp__vedit__read '{"path":"nothing/.env.local"}')"      "vedit read a missing .env.local"
+expect deny  "$(cred mcp__vedit__read '{"path":"src/innocent.txt"}')"        "vedit read a symlink into ~/.ssh"
+expect deny  "$(cred mcp__vedit__read '{"path":".env.sample"}')"             "vedit read a template-named symlink to .env"
+expect deny  "$(cred mcp__vedit__read "{\"path\":\"src/../../cred-home/.ssh/id_ed25519\"}")" "vedit read ../ traversal"
+expect deny  "$(cred mcp__vedit__write '{"path":".env","text":"X=1"}')"      "vedit write .env"
+expect deny  "$(cred mcp__vedit__read '[1,2]')"                              "vedit: unparseable MCP input fails closed"
+expect deny  "$(CRED_PATH=/nonexistent cred mcp__vedit__read '{"path":"src/main.rs"}')" "vedit: vctx missing from PATH fails closed"
+expect allow "$(cred mcp__vedit__read '{"path":".env.example"}')"            "vedit read .env.example (template)"
+expect allow "$(cred mcp__vedit__read '{"path":"src/main.rs"}')"             "vedit read a source file"
+expect allow "$(cred mcp__vedit__edit '{"path":"src/main.rs","ops":[{"op":"replace","from":"1","first":"fn main() {}","text":"// see ~/.ssh/id_ed25519"}]}')" "vedit edit: text that names a credential path"
+# vedit's own layer: it judges every path with vctx's policy itself (src/live.vlt `judged`).
+vedit_bin="$(command -v vedit || true)"
+if [ -n "$vedit_bin" ]; then
+    vd() { (cd "$cred_repo" && env -u VCTX_POLICY -u VCTX_AUDIT -u XDG_CONFIG_HOME -u XDG_STATE_HOME HOME="$cred_home" \
+        "$vedit_bin" "$@" </dev/null >/dev/null 2>&1); echo $?; }
+    expect 2 "$(vd read "$ssh_key")"   "vedit itself refuses to read ~/.ssh/id_ed25519"
+    expect 2 "$(vd read .env)"         "vedit itself refuses to read .env"
+    expect 2 "$(vd read src/innocent.txt)" "vedit itself refuses a symlink into ~/.ssh"
+    expect 2 "$(vd write .env.new2)"   "vedit itself refuses to write .env.*"
+    expect 0 "$(vd read src/main.rs)"  "vedit itself reads a source file"
+else
+    ok "vedit not installed here; its own policy layer is checked where it is"
+fi
+
 for gone in guard-credential-reads.sh credential-paths.txt unquoted.awk; do
     [ ! -e "$repo/.claude/hooks/$gone" ] && ok "retired: hooks/$gone (the hook and the list are vctx's)" || bad "retired: hooks/$gone" "still present"
 done
@@ -807,6 +920,14 @@ if grep -q "mcp__vctx__uses" "$repo/.claude/CLAUDE.md" && ! grep -q "roam_" "$re
     ok "CLAUDE.md routes code questions to vctx, not roam"
 else
     bad "CLAUDE.md routes code questions to vctx, not roam" "mcp__vctx__uses is missing, or roam remains"
+fi
+# vedit take-over: files are read and changed with vedit, and no text routes to the denied tools.
+if grep -q "mcp__vedit__read" "$repo/.claude/CLAUDE.md" && grep -q "mcp__vedit__edit" "$repo/.claude/CLAUDE.md" \
+    && ! grep -rqiE "native (Read|Edit|Write)\b[^.]*(for|before|on the|with)|\*\*Change\*\*: native" "$repo/.claude/CLAUDE.md" "$repo"/.claude/skills "$repo"/.claude/harness/plugins/id-workflow/agents; then
+    ok "CLAUDE.md, skills and agents route files to vedit, not native Read/Edit/Write"
+else
+    bad "CLAUDE.md, skills and agents route files to vedit, not native Read/Edit/Write" \
+        "$(grep -rniE "native (Read|Edit|Write)\b[^.]*(for|before|on the|with)|\*\*Change\*\*: native" "$repo/.claude/CLAUDE.md" "$repo"/.claude/skills "$repo"/.claude/harness/plugins/id-workflow/agents | head -n 3)"
 fi
 # Every session loads it: keep it short.
 if [ "$(wc -c <"$repo/.claude/CLAUDE.md")" -le 3000 ]; then ok "CLAUDE.md stays under 3000 bytes"; else bad "CLAUDE.md stays under 3000 bytes" "$(wc -c <"$repo/.claude/CLAUDE.md")"; fi

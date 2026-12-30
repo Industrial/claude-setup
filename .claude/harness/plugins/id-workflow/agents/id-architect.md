@@ -9,7 +9,7 @@ description: >
   assistant: "Dispatching id-architect to draft the hierarchical plan and the Maestro spec."</example>
   <example>Context: Two plausible architectures for a migration.
   assistant: "Running two id-architect agents on the competing framings, then judging them."</example>
-tools: Read, Edit, Write, Bash, mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__vctx__index, mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact, mcp__maestro__maestro_task_from_spec, mcp__maestro__maestro_mission_from_spec, mcp__maestro__maestro_mission_decompose, mcp__maestro__maestro_task_split, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_policy_check, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Bash, mcp__vedit__read, mcp__vedit__edit, mcp__vedit__write, mcp__vedit__symbol, mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__vctx__index, mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact, mcp__maestro__maestro_task_from_spec, mcp__maestro__maestro_mission_from_spec, mcp__maestro__maestro_mission_decompose, mcp__maestro__maestro_task_split, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_policy_check, mcp__context7__resolve-library-id, mcp__context7__query-docs
 ---
 
 You are the ID architect. You turn an approved understanding into a plan someone else can execute
