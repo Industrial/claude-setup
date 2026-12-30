@@ -652,6 +652,43 @@ for gone in guard-credential-reads.sh credential-paths.txt unquoted.awk; do
 done
 
 echo
+echo "agent toolbelt — wired additively (nixos-dotfiles#1072)"
+tb_settings="$repo/.claude/settings.json"
+tb_mcp="$repo/.claude/mcp.json"
+# vcheck's PostToolUse hook reports new diagnostics after every kind of edit (#1064).
+tb_matcher="$(jq -r '.hooks.PostToolUse[] | select(any(.hooks[]; .command == "vcheck hook post-tool-use")) | .matcher' "$tb_settings")"
+for t in Edit Write MultiEdit mcp__vedit__edit; do
+    if [ -n "$tb_matcher" ] && printf '%s' "$t" | grep -Eqx "$tb_matcher"; then
+        ok "settings.json runs vcheck after $t"
+    else
+        bad "settings.json runs vcheck after $t" "matcher: ${tb_matcher:-<none>}"
+    fi
+done
+for t in Read Bash; do
+    if [ -n "$tb_matcher" ] && printf '%s' "$t" | grep -Eqx "$tb_matcher"; then
+        bad "vcheck does not run after $t" "matcher: $tb_matcher"
+    else
+        ok "vcheck does not run after $t"
+    fi
+done
+# Additive: no built-in the toolbelt will replace is denied before its take-over gate.
+for t in Read Edit Write MultiEdit Bash WebFetch WebSearch; do
+    expect 0 "$(jq --arg t "$t" '[.permissions.deny[] | select(. == $t)] | length' "$tb_settings")" "the built-in $t is not denied"
+done
+# Registered: the read-only MCP servers. Not yet: vedit, vscript, vweb and vrun's MCP
+# server, whose take-over waits on replay measurements.
+for s in vdocs vdap vmem; do
+    expect "$s mcp" "$(jq -r --arg s "$s" '.mcpServers[$s] | "\(.command) \(.args | join(" "))"' "$tb_mcp")" "mcp.json registers $s"
+done
+for s in vedit vscript vweb vrun; do
+    expect false "$(jq -r --arg s "$s" '.mcpServers | has($s) | tostring' "$tb_mcp")" "mcp.json does not register $s yet"
+done
+# Every allowed mcp__<server>__ tool of the toolbelt names a registered server.
+tb_unknown="$(jq -r --slurpfile m "$tb_mcp" '.permissions.allow[] | select(test("^mcp__v(docs|dap|mem|edit|script|web|run)__")) | select((split("__")[1]) as $s | $m[0].mcpServers | has($s) | not)' "$tb_settings")"
+[ -z "$tb_unknown" ] && ok "every allowed toolbelt MCP tool names a registered server" \
+    || bad "every allowed toolbelt MCP tool names a registered server" "$(printf '%s' "$tb_unknown" | tr '\n' ' ')"
+
+echo
 echo "sandbox profile — opt-in, never the default (claude-setup #6)"
 sb_profile="$repo/.claude/sandbox/strict.json"
 sb_settings="$repo/.claude/settings.json"
