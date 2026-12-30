@@ -690,6 +690,28 @@ expect "decision:deny" "$(rewritten "cat $ssh_key")" "a refused read is refused,
 expect allow "$(cred mcp__vctx__uses '{"name":"main"}')"                                  "vctx uses a name"
 expect allow "$(cred mcp__vctx__impact '{"path":"src/main.rs"}')"                           "vctx impact of a source file"
 expect allow "$(cred mcp__git__git_log "$(jq -nc --arg r "$cred_repo" '{repo_path:$r}')")"  "git_log in a repo"
+# vscript is registered beside Bash, an addition (nixos-dotfiles#1072). Its `run` reaches a
+# shell, so its script gets guard-bash's branch-deletion ban and this credential guard.
+tb_reg+=(vscript)
+expect true "$(jq -r '.permissions.allow | index("mcp__vscript__run") != null' "$cred_settings")" "settings.json allows mcp__vscript__run"
+gb_m="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("guard-bash"))) | .matcher' "$here/hooks.json")"
+for t in Bash mcp__vscript__run; do
+    if [ -n "$gb_m" ] && printf '%s' "$t" | grep -Eqx "$gb_m"; then ok "hooks.json runs guard-bash for $t"; else bad "hooks.json runs guard-bash for $t" "matcher: ${gb_m:-<none>}"; fi
+done
+vs() { verdict guard-bash.sh "$(payload mcp__vscript__run "$(jq -nc --arg s "$1" '{script:$s}')")"; }
+expect deny  "$(vs 'r = run "git branch -D feat/x"')"                  "vscript: run git branch -D is denied"
+expect deny  "$(vs 'r = run "git push origin --delete feat/x"')"        "vscript: run git push --delete is denied"
+expect deny  "$(vs "r = run \"git push origin :feat/x\"")"              "vscript: run git push :branch is denied"
+expect allow "$(vs 'emit (git_log 5)')"                                 "vscript: an ordinary script is allowed"
+expect allow "$(vs 'r = run "grep -rn x ."')"                           "vscript: Bash's routing rules do not apply"
+expect allow "$(CLAUDE_ALLOW_NATIVE_TOOLS=1 vs 'r = run "ls"')"         "vscript: a plain run is allowed"
+expect deny  "$(CLAUDE_ALLOW_NATIVE_TOOLS=1 vs 'r = run "git branch -d x"')" "vscript: the ban is not bypassable"
+vs_m="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("vctx hook pre-tool-use"))) | .matcher' "$cred_settings")"
+if [ -n "$vs_m" ] && printf 'mcp__vscript__run' | grep -Eqx "$vs_m"; then ok "settings.json runs the credential guard for mcp__vscript__run"; else bad "settings.json runs the credential guard for mcp__vscript__run" "matcher: ${vs_m:-<none>}"; fi
+expect deny  "$(cred mcp__vscript__run "$(jq -nc --arg s "emit (read \"$ssh_key\")" '{script:$s}')")" "vscript: read of ~/.ssh/id_ed25519 is refused"
+expect deny  "$(cred mcp__vscript__run "$(jq -nc --arg s "r = run \"cat $gh_hosts\"" '{script:$s}')")" "vscript: run cat of ~/.config/gh is refused"
+expect deny  "$(cred mcp__vscript__run '{"script":"emit (read \".env\")"}')"                         "vscript: read .env is refused"
+expect allow "$(cred mcp__vscript__run '{"script":"emit (read \"src/main.rs\")"}')"                  "vscript: read a source file"
 
 # settings.json wires the hook for every read path, and its Read(...) rules are exactly
 # vctx's built-in policy (`vctx export read-rules`: ~/X -> Read(~/X), /X -> Read(//X),

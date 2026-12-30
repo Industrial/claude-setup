@@ -64,6 +64,7 @@ path), and `test-hooks.sh` runs it (claude-setup #7).
 | Server | Command | Source (Industrial/nixos-dotfiles) | How the version is locked and updated |
 |---|---|---|---|
 | vctx | `vctx mcp` | `rust/tools/vctx` (our own, Voltaic + id_effect), installed by `features/ai/vctx` | Built from the flake's source and its `Cargo.lock` |
+| vscript | `vscript mcp` | Industrial/id_vscript, installed by `features/ai/vscript` (#1061) | Tag-pinned flake input, moved by equilibrium |
 | context7 | `context7-mcp` | `features/ai/context7/package.nix` | Fixed hash in `package.nix` |
 | maestro | `maestro` | `features/ai/maestro/package.nix` | Fixed hash in `package.nix` |
 | searxng | `mcp-searxng` | `features/ai/mcp-searxng/package.nix` | Fixed hash in `package.nix` (was an unversioned `bunx mcp-searxng`) |
@@ -160,7 +161,7 @@ playbooks from `skills/id-*/SKILL.md`.
 
 | Hook | Event | What it does | Escape hatch |
 |---|---|---|---|
-| `guard-bash.sh` | PreToolUse (Bash) | Blocks git branch deletion (never bypassable) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position | routing only |
+| `guard-bash.sh` | PreToolUse (Bash, vscript `run`) | Blocks git branch deletion (never bypassable, in vscript scripts too) and unbounded reads; in a devenv project, requires `bin/with-devenv` (or `devenv shell --`) in front of toolchain commands, judged by command position | routing only |
 | `guard-write-paths.sh` | PreToolUse (writes) | Confines every write to the working tree; redirects scratch to `.tmp/` | `CLAUDE_ALLOW_OUTSIDE_WRITES=1` |
 | `guard-id-mode.sh` | PreToolUse (writes) | Enforces the ID write ban for the current mode | `CLAUDE_ALLOW_ID_WRITES=1` |
 | `id-mode-from-prompt.sh` | UserPromptSubmit | Sets ID mode when you type `/id…`, parses `lane:` and `tsk-` | — |

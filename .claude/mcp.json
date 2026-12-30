@@ -6,6 +6,12 @@
         "mcp"
       ]
     },
+    "vscript": {
+      "command": "vscript",
+      "args": [
+        "mcp"
+      ]
+    },
     "context7": {
       "command": "context7-mcp",
       "args": []
