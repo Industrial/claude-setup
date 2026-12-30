@@ -22,6 +22,24 @@
         "mcp",
         "serve"
       ]
+    },
+    "vdocs": {
+      "command": "vdocs",
+      "args": [
+        "mcp"
+      ]
+    },
+    "vdap": {
+      "command": "vdap",
+      "args": [
+        "mcp"
+      ]
+    },
+    "vmem": {
+      "command": "vmem",
+      "args": [
+        "mcp"
+      ]
     }
   }
 }
