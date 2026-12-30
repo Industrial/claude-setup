@@ -828,6 +828,13 @@ tb_unknown="$(jq -r --slurpfile m "$tb_mcp" '.permissions.allow[] | select(test(
 [ -z "$tb_unknown" ] && ok "every allowed toolbelt MCP tool names a registered server" \
     || bad "every allowed toolbelt MCP tool names a registered server" "$(printf '%s' "$tb_unknown" | tr '\n' ' ')"
 
+# Rust crate docs go to vdocs, every other library's to context7 (nixos-dotfiles#1072).
+if grep -qE 'Rust crates go to vdocs' "$repo/.claude/CLAUDE.md" && grep -q 'context7' "$repo/.claude/CLAUDE.md"; then
+    ok "CLAUDE.md routes Rust crate docs to vdocs and the rest to context7"
+else
+    bad "CLAUDE.md routes Rust crate docs to vdocs and the rest to context7" "$(grep -n 'context7\|vdocs' "$repo/.claude/CLAUDE.md")"
+fi
+
 echo
 echo "sandbox profile — opt-in, never the default (claude-setup #6)"
 sb_profile="$repo/.claude/sandbox/strict.json"
