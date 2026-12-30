@@ -16,6 +16,12 @@
         "SEARXNG_URL": "http://localhost:4001"
       }
     },
+    "vweb": {
+      "command": "vweb",
+      "args": [
+        "mcp"
+      ]
+    },
     "maestro": {
       "command": "maestro",
       "args": [

@@ -27,6 +27,11 @@ Native Read, Edit and Write are off: files are vedit's.
   `mcp__vedit__symbol` (a definition by name), `mcp__vedit__write` (new or whole files).
 - **Refused** by the credential guard is final. Do not try another route; if the task needs a credential, ask.
 
+## Web
+
+WebFetch and WebSearch are off: `mcp__vweb__search` and `mcp__vweb__fetch` (`focus` keeps only what answers a
+question; PDFs, crates.io and GitHub issues too). The built-in `web-fetch` agent cannot fetch; call vweb.
+
 ## Shell
 
 Native Bash. A hook pipes build, test and git output through `vrun filter`, which removes progress noise and keeps

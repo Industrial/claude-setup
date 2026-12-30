@@ -768,6 +768,20 @@ for gone in guard-credential-reads.sh credential-paths.txt unquoted.awk; do
     [ ! -e "$repo/.claude/hooks/$gone" ] && ok "retired: hooks/$gone (the hook and the list are vctx's)" || bad "retired: hooks/$gone" "still present"
 done
 
+# vweb takes over WebFetch (nixos-dotfiles#1072): the guard judges its URL as it did WebFetch's.
+tb_deny+=(WebFetch WebSearch)
+tb_reg+=(vweb)
+for t in mcp__vweb__fetch mcp__vweb__search; do
+    if [ -n "$cred_matcher" ] && printf '%s' "$t" | grep -Eqx "$cred_matcher"; then ok "settings.json runs the guard for $t"; else bad "settings.json runs the guard for $t" "matcher: ${cred_matcher:-<none>}"; fi
+done
+for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
+    expect deny "$(cred mcp__vweb__fetch "$(jq -nc --arg u "file://$target" '{url:$u}')")" "vweb fetch file://~${target#"$cred_home"}"
+done
+expect deny  "$(cred mcp__vweb__fetch "$(jq -nc --arg u "file://$cred_repo/.env" '{url:$u}')")" "vweb fetch file:// .env"
+expect allow "$(cred mcp__vweb__fetch '{"url":"https://example.com/"}')"                        "vweb fetch https"
+expect allow "$(cred mcp__vweb__search '{"query":"rust serde"}')"                               "vweb search"
+expect 1 "$(grep -c 'mcp__vweb__fetch' "$repo/.claude/CLAUDE.md")" "CLAUDE.md routes the web to vweb"
+
 echo
 echo "agent toolbelt — wired additively (nixos-dotfiles#1072)"
 tb_settings="$repo/.claude/settings.json"
