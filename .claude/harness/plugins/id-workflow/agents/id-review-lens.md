@@ -8,7 +8,7 @@ description: >
   <example>Context: REVIEW mode with a finished diff.
   assistant: "Fanning out four id-review-lens agents — ac, correctness, scope, tests — in one message."</example>
 model: haiku
-tools: Bash, mcp__vctx__read, mcp__vctx__search, mcp__vctx__index, mcp__vctx__uses, mcp__vctx__impact, mcp__maestro__maestro_contract_show
+tools: mcp__vrun__run, mcp__vctx__read, mcp__vctx__search, mcp__vctx__index, mcp__vctx__uses, mcp__vctx__impact, mcp__maestro__maestro_contract_show
 ---
 
 You are one lens of a review panel. You examine the diff through **exactly one** question — the one

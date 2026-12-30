@@ -804,6 +804,104 @@ expect allow "$(cred mcp__vweb__fetch '{"url":"https://example.com/"}')"        
 expect allow "$(cred mcp__vweb__search '{"query":"rust serde"}')"                               "vweb search"
 expect 1 "$(grep -c 'mcp__vweb__fetch' "$repo/.claude/CLAUDE.md")" "CLAUDE.md routes the web to vweb"
 
+# vrun takes over Bash (nixos-dotfiles#1072). Parity: every PreToolUse hook on Bash runs on
+# mcp__vrun__run with the same verdicts, and vrun applies the Bash(...) rules and the credential
+# guard to each command itself.
+tb_deny+=(Bash)
+tb_reg+=(vrun)
+for t in run jobs wait output kill; do
+    expect true "$(jq -r --arg t "mcp__vrun__$t" '.permissions.allow | index($t) != null' "$cred_settings")" "settings.json allows mcp__vrun__$t"
+done
+if [ -n "$cred_matcher" ] && printf 'mcp__vrun__run' | grep -Eqx "$cred_matcher"; then ok "settings.json runs the credential guard for mcp__vrun__run"; else bad "settings.json runs the credential guard for mcp__vrun__run" "matcher: ${cred_matcher:-<none>}"; fi
+vr_m="$(jq -r '.hooks.PreToolUse[] | select(any(.hooks[]; .command | test("vrun hook pre-tool-use"))) | .matcher' "$cred_settings")"
+for t in Bash mcp__vrun__run; do
+    if [ -n "$vr_m" ] && printf '%s' "$t" | grep -Eqx "$vr_m"; then ok "settings.json runs vrun's hook for $t"; else bad "settings.json runs vrun's hook for $t" "matcher: ${vr_m:-<none>}"; fi
+    if [ -n "$gb_m" ] && printf '%s' "$t" | grep -Eqx "$gb_m"; then ok "hooks.json runs guard-bash for $t"; else bad "hooks.json runs guard-bash for $t" "matcher: ${gb_m:-<none>}"; fi
+done
+# guard-bash: the same verdict for vrun's run as for Bash, row by row, in a devenv project too.
+dv_repo="$gate_fx/devenv-repo"
+mkdir -p "$dv_repo/bin"
+touch "$dv_repo/devenv.nix"
+printf '#!/bin/sh\nexec "$@"\n' >"$dv_repo/bin/with-devenv"
+chmod +x "$dv_repo/bin/with-devenv"
+head -c 70000 /dev/zero >"$dv_repo/big.bin"
+gb_as() { verdict guard-bash.sh "$(payload "$1" "$(jq -nc --arg c "$2" '{command:$c}')")"; }
+while IFS='|' read -r want c; do
+    [ -n "$c" ] || continue
+    b="$(cd "$dv_repo" && CLAUDE_PROJECT_DIR="$dv_repo" gb_as Bash "$c")"
+    v="$(cd "$dv_repo" && CLAUDE_PROJECT_DIR="$dv_repo" gb_as mcp__vrun__run "$c")"
+    expect "$want" "$v" "vrun run: $c -> $want"
+    expect "$b" "$v" "vrun run gets Bash's verdict: $c"
+done <<'ROWS'
+deny|git branch -D feat/x
+deny|git push origin --delete feat/x
+deny|git push origin :feat/x
+deny|grep -rn token .
+deny|find . -name x
+deny|cat big.bin
+deny|cargo test
+allow|bin/with-devenv cargo test
+allow|git status
+allow|head -5 big.bin
+ROWS
+expect deny  "$(CLAUDE_ALLOW_NATIVE_TOOLS=1 gb_as mcp__vrun__run 'git branch -d x')" "vrun run: the branch-deletion ban is not bypassable"
+expect allow "$(CLAUDE_ALLOW_NATIVE_TOOLS=1 gb_as mcp__vrun__run 'grep -rn token .')" "vrun run: the routing hatch works as for Bash"
+expect allow "$(gb_as mcp__vrun__run '')" "vrun run: an empty command is left to vrun"
+# The credential guard on vrun's run, as on Bash's command.
+for target in "$ssh_key" "$gh_hosts" "$lc_key"; do
+    short="~${target#"$cred_home"}"
+    expect deny "$(cred mcp__vrun__run "$(jq -nc --arg c "cat $target" '{command:$c}')")"       "vrun run cat $short"
+    expect deny "$(cred mcp__vrun__run "$(jq -nc --arg c "sed -n 1p $target" '{command:$c}')")" "vrun run sed $short"
+    expect deny "$(cred mcp__vrun__run "$(jq -nc --arg c "grep -h . '$target' | head" '{command:$c}')")" "vrun run grep (quoted path) $short"
+    expect deny "$(cred mcp__vrun__run "$(jq -nc --arg c "python3 -c \"print(open('$target').read())\"" '{command:$c}')")" "vrun run python open() $short"
+done
+expect deny  "$(cred mcp__vrun__run '{"command":"cat .env"}')"         "vrun run cat .env"
+expect deny  "$(CRED_PATH=/nonexistent cred mcp__vrun__run '{"command":"ls"}')" "vrun run: vctx missing from PATH fails closed"
+expect allow "$(cred mcp__vrun__run '{"command":"cat src/main.rs"}')"  "vrun run cat a source file"
+# vrun's own layer: the Bash(...) rules of every settings file, the guard, the mode the hook left,
+# and an ask put to the user through MCP elicitation. VRUN names a binary, else the one on PATH.
+vrun_bin="${VRUN:-$(command -v vrun || true)}"
+if [ -n "$vrun_bin" ] && "$vrun_bin" --help 2>/dev/null | grep -q 'vrun mcp'; then
+    mkdir -p "$cred_home/.claude" "$cred_repo/.claude"
+    echo '{"permissions":{"deny":["Bash"]}}' >"$cred_home/.claude/settings.json"
+    echo '{"permissions":{"allow":["Bash(echo *)"],"ask":["Bash(rm *)"],"deny":["Bash(git push *)"]}}' >"$cred_repo/.claude/settings.local.json"
+    vr_env() { env -u VCTX_POLICY -u VCTX_AUDIT -u XDG_CONFIG_HOME -u XDG_STATE_HOME -u CLAUDE_CONFIG_DIR \
+        HOME="$cred_home" PATH="$vctx_dir:$PATH" CLAUDE_PROJECT_DIR="$cred_repo" VRUN_NO_CAGE=1 "$@"; }
+    vr_call() { jq -nc --argjson id "$1" --arg c "$2" --arg u "${3:-}" \
+        '{jsonrpc:"2.0",id:$id,method:"tools/call",params:({name:"run",arguments:{command:$c}} + (if $u == "" then {} else {_meta:{"claudecode/toolUseId":$u}} end))}'; }
+    vr_tid="toolu_testhooks_$$"
+    expect "" "$(payload mcp__vrun__run '{"command":"zz-vrun-nothing"}' | jq -c --arg u "$vr_tid" '. + {tool_use_id:$u, permission_mode:"bypassPermissions"}' | vr_env "$vrun_bin" hook pre-tool-use)" "vrun hook on mcp__vrun__run changes nothing"
+    vr_out="$( { echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+        vr_call 2 "cat $ssh_key"; vr_call 3 "git push origin main"; vr_call 4 "rm x"; vr_call 5 "echo vrun-ok"
+        vr_call 6 "cat .env"; vr_call 7 "zz-vrun-nothing"; vr_call 8 "zz-vrun-nothing" "$vr_tid"; } \
+        | (cd "$cred_repo" && VRUN_PERMISSION_MODE=default vr_env "$vrun_bin" mcp 2>/dev/null))"
+    vr_text() { printf '%s\n' "$vr_out" | jq -r --argjson id "$1" 'select(.id == $id) | .result.content[0].text'; }
+    case "$(vr_text 2)" in refused:*) ok "vrun itself refuses cat ~/.ssh/id_ed25519" ;; *) bad "vrun itself refuses cat ~/.ssh/id_ed25519" "$(vr_text 2)" ;; esac
+    case "$(vr_text 3)" in "refused: denied by Bash(git push *)"*) ok "vrun applies a deny rule" ;; *) bad "vrun applies a deny rule" "$(vr_text 3)" ;; esac
+    case "$(vr_text 4)" in *"needs the user's approval"*"cannot prompt"*) ok "vrun refuses an ask where the client cannot prompt" ;; *) bad "vrun refuses an ask where the client cannot prompt" "$(vr_text 4)" ;; esac
+    case "$(vr_text 5)" in refused:*|"") bad "vrun runs an allowed command; a whole-tool Bash deny is the switch" "$(vr_text 5)" ;; *) ok "vrun runs an allowed command; a whole-tool Bash deny is the switch" ;; esac
+    case "$(vr_text 6)" in refused:*) ok "vrun itself refuses cat .env" ;; *) bad "vrun itself refuses cat .env" "$(vr_text 6)" ;; esac
+    case "$(vr_text 7)" in *"no allow rule matches it; mode default"*) ok "vrun: an unlisted command in default mode is an ask" ;; *) bad "vrun: an unlisted command in default mode is an ask" "$(vr_text 7)" ;; esac
+    case "$(vr_text 8)" in refused:*) bad "vrun takes the mode the hook left for the call (bypassPermissions)" "$(vr_text 8)" ;; *) ok "vrun takes the mode the hook left for the call (bypassPermissions)" ;; esac
+    # An ask through elicitation: the form goes out, the user's "decline" comes back as the refusal.
+    coproc VR { cd "$cred_repo" && VRUN_PERMISSION_MODE=default vr_env "$vrun_bin" mcp 2>/dev/null; }
+    echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"capabilities":{"elicitation":{}}}}' >&"${VR[1]}"
+    read -r -t 20 _hello <&"${VR[0]}"
+    vr_call 9 "rm x" >&"${VR[1]}"
+    vr_ask=""; read -r -t 20 vr_ask <&"${VR[0]}"
+    expect elicitation/create "$(printf '%s' "$vr_ask" | jq -r '.method')" "vrun puts an ask to the user as an elicitation"
+    jq -nc --argjson id "$(printf '%s' "$vr_ask" | jq '.id')" '{jsonrpc:"2.0",id:$id,result:{action:"decline"}}' >&"${VR[1]}"
+    vr_no=""; read -r -t 20 vr_no <&"${VR[0]}"
+    case "$(printf '%s' "$vr_no" | jq -r '.result.content[0].text')" in *"Not run: the user declined it.") ok "vrun refuses what the user declined" ;; *) bad "vrun refuses what the user declined" "$vr_no" ;; esac
+    eval "exec ${VR[1]}>&-"
+    wait "$VR_PID" 2>/dev/null
+    rm -f "$cred_home/.claude/settings.json" "$cred_repo/.claude/settings.local.json"
+else
+    ok "vrun not installed here; its own layer is checked where it is"
+fi
+expect 0 "$(grep -c 'Native Bash' "$repo/.claude/CLAUDE.md")" "CLAUDE.md routes the shell to vrun, not native Bash"
+expect 1 "$(grep -c 'mcp__vrun__run' "$repo/.claude/CLAUDE.md")" "CLAUDE.md names vrun's run"
+
 echo
 echo "agent toolbelt — wired additively (nixos-dotfiles#1072)"
 tb_settings="$repo/.claude/settings.json"

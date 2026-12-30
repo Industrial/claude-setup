@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Claude Code guard for the Bash tool. Merges three upstream hooks:
+# Claude Code guard for the Bash tool, and for vrun's `run`, which took Bash over
+# (nixos-dotfiles#1072) and gets every rule below as Bash did. Merges three upstream hooks:
 #   .hermes/hooks/block-git-branch-delete.sh  (SOUL.md hard rule)
 #   enforce-devenv.sh     (former Cursor hook: wrap toolchain commands in the devenv env)
 #
@@ -12,11 +13,12 @@ tool_name="$(printf '%s' "$input" | jq -r '.tool_name // .toolName // empty')"
 
 # vscript's `run` reaches a shell (`run "CMD"`, through vrun). Its script text gets the
 # safety rule of section 1, read as text the way a Bash command is; the routing rules
-# (2, 3) are about Bash's cost and environment and do not apply to it.
+# (2, 3) are about Bash's cost and environment and do not apply to it. vrun's `run` is
+# the shell itself: its `command` is a Bash command, judged by every section.
 case "$tool_name" in
-    Bash)              command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')" ;;
-    mcp__vscript__run) command="$(printf '%s' "$input" | jq -r '.tool_input.script // empty')" ;;
-    *)                 exit 0 ;;
+    Bash|mcp__vrun__run) command="$(printf '%s' "$input" | jq -r '.tool_input.command // empty')" ;;
+    mcp__vscript__run)   command="$(printf '%s' "$input" | jq -r '.tool_input.script // empty')" ;;
+    *)                   exit 0 ;;
 esac
 [ -n "$command" ] || exit 0
 
@@ -45,7 +47,7 @@ while IFS= read -r segment || [ -n "$segment" ]; do
     fi
 done <<< "$segments"
 
-[ "$tool_name" = "Bash" ] || exit 0
+[ "$tool_name" = "mcp__vscript__run" ] && exit 0
 
 # ---- 2. expensive-by-construction reads: still denied ------------------------
 #

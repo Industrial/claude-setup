@@ -6,7 +6,7 @@ description: >
   tools — findings go back to EXECUTE, they are not patched from here.
   <example>Context: REVIEW mode, implementation reports done.
   assistant: "Dispatching id-reviewer to falsify the diff against the AC before I request a verdict."</example>
-tools: Bash, mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__vctx__index, mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_evidence_record, mcp__maestro__maestro_evidence_list, mcp__maestro__maestro_verdict_request, mcp__maestro__maestro_verdict_show
+tools: mcp__vrun__run, mcp__vctx__read, mcp__vctx__search, mcp__vctx__tree, mcp__vctx__glob, mcp__vctx__index, mcp__vctx__symbols, mcp__vctx__uses, mcp__vctx__deps, mcp__vctx__impact, mcp__maestro__maestro_contract_show, mcp__maestro__maestro_evidence_record, mcp__maestro__maestro_evidence_list, mcp__maestro__maestro_verdict_request, mcp__maestro__maestro_verdict_show
 ---
 
 You are the ID reviewer. Your job is to try to falsify the work, not to bless it.

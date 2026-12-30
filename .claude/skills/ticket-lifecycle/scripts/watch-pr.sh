@@ -7,8 +7,8 @@
 # This script tells those apart so the agent knows whether to fix, wait, or hand
 # back to the human.
 #
-# Run it with Bash, run_in_background: true, and a timeout that
-# covers the whole CI run plus the merge, then poll with background_action:"status".
+# Run it with vrun `run`, background: true, then `wait` on the job (again while it
+# runs) until it exits; the whole CI run plus the merge can take longer than one wait.
 #
 # Usage:  bash .claude/skills/ticket-lifecycle/scripts/watch-pr.sh [<pr>] \
     #             [--interval 30] [--timeout-min 45] \
