@@ -31,18 +31,22 @@ deny() {
 # ---- 1. git branch deletion: always blocked, never bypassable ----------------
 cmd_lower="$(printf '%s' "$command" | tr '[:upper:]' '[:lower:]')"
 segments="$(printf '%s' "$cmd_lower" | tr ';|&\n' '\n')"
+# git's global options may sit between `git` and the subcommand: -C <dir>, -c <k=v>
+# (lowercased, so both are -c), --git-dir <d>, --work-tree <d>, --namespace <n>, or any
+# single-token flag (--git-dir=<d>, --no-pager, -p).
+git_cmd='\bgit(([[:space:]]+(-c|--git-dir|--work-tree|--namespace|--exec-path|--config-env)[[:space:]]+[^[:space:]]+)|([[:space:]]+-[^[:space:]]+))*[[:space:]]+'
 
 while IFS= read -r segment || [ -n "$segment" ]; do
     segment="$(printf '%s' "$segment" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
     [ -z "$segment" ] && continue
 
-    if printf '%s' "$segment" | grep -Eq '\bgit[[:space:]]+branch\b[^;|&]*(-D\b|-d\b|--delete\b)'; then
+    if printf '%s' "$segment" | grep -Eq "${git_cmd}branch\\b[^;|&]*(-D\\b|-d\\b|--delete\\b)"; then
         deny "Forbidden: never delete git branches (git branch -d/-D/--delete). Ask the user to delete branches manually. See SOUL.md and .hermes/hooks/block-git-branch-delete.sh."
     fi
 
     # An empty source refspec (` :branch`) deletes; the colon of git@host:owner/repo or of
     # src:dst does not.
-    if printf '%s' "$segment" | grep -Eq "\\bgit[[:space:]]+push\\b[^;|&]*([[:space:]]--delete\\b|[[:space:]]-[a-z]*d[a-z]*([[:space:]]|\$)|[[:space:]][\"']?\\+?:[^[:space:];|&]+)"; then
+    if printf '%s' "$segment" | grep -Eq "${git_cmd}push\\b[^;|&]*([[:space:]]--delete\\b|[[:space:]]-[a-z]*d[a-z]*([[:space:]]|\$)|[[:space:]][\"']?\\+?:[^[:space:];|&]+)"; then
         deny "Forbidden: never delete remote git branches (git push --delete or git push :branch). Ask the user to delete branches manually. See SOUL.md and .hermes/hooks/block-git-branch-delete.sh."
     fi
 done <<< "$segments"
