@@ -114,6 +114,13 @@ cmd "git push +:branch"           'git push origin +:x'              deny
 cmd "push to an ssh url"          'git push -u git@github.com:o/r.git main' SILENT
 cmd "push src:dst"                'git push origin HEAD:refs/heads/x' SILENT
 cmd "push --dry-run"              'git push --dry-run origin main'   SILENT
+cmd "git -C dir branch -D"       'git -C /tmp/r branch -D feature'  deny
+cmd "git -c k=v branch --delete"  'git -c a.b=c branch --delete x'   deny
+cmd "git --git-dir=x branch -d"   'git --git-dir=/r/.git branch -d x' deny
+cmd "git -C dir push --delete"    'git -C /tmp/r push origin --delete x' deny
+cmd "git -C dir push :branch"     'git -C /tmp/r push origin :x'     deny
+cmd "git -C dir branch list"      'git -C /tmp/r branch -a'          SILENT
+cmd "git -C dir push"             'git -C /tmp/r push origin main'   SILENT
 
 echo "escape hatch: routing off, safety on"
 export CLAUDE_ALLOW_NATIVE_TOOLS=1
