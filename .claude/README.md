@@ -370,7 +370,7 @@ Three mechanisms enforce the list, because no one of them covers every route alo
 
 | Mechanism | Covers |
 |---|---|
-| `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...); native Read, Grep and Glob, which are denied outright now (vedit and vctx took over) and meet these rules again only on the way back |
+| `settings.json` `permissions.deny`: `Read(...)` rules, the output of `vctx export read-rules` | the file commands Claude Code recognises in Bash (`cat`, `head`, `sed`, ...); the reads Claude Code makes for itself (the Artifact tool uploading a page's files), which these rules gate; native Read, refused by a PreToolUse hook on `^Read$` that points at vedit (not a whole-tool deny, which also refused those own reads); native Grep and Glob, which vctx took over |
 | vedit's own check (`judged` in id_vedit `src/live.vlt`, vctx's policy as a library) | every path `read`, `edit`, `write` and `symbol` open; `test-hooks.sh` checks that the hook refuses every `Read(...)` rule's location for vedit too |
 | `vctx hook pre-tool-use`, wired in `settings.json` as a PreToolUse hook on `Read\|Grep\|Glob\|LS\|Bash\|Monitor\|WebFetch\|NotebookRead\|mcp__.*` | every word of a Bash or Monitor command; every path, URL and command argument of every MCP tool (vctx, vedit, git, fetch, ...); `file:` URLs; globs, `~`, `$HOME`, `..` and symlinks that reach the list; searches rooted at or above a listed directory |
 | vctx's own tools (`read`, `search`, `tree`, `glob`) | every path they open, as spelled and as resolved; walks skip denied entries |

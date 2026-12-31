@@ -26,6 +26,16 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "^Read$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo 'Native Read is off: files are vedit'\\''s. Use mcp__vedit__read (lines, around; images, PDFs, notebooks), or mcp__vctx__read for an outline.' >&2; exit 2",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Read|Grep|Glob|LS|Bash|Monitor|WebFetch|NotebookRead|mcp__.*",
         "hooks": [
           {
@@ -136,7 +146,6 @@
     ],
     "deny": [
       "Bash",
-      "Read",
       "Edit",
       "Write",
       "MultiEdit",
